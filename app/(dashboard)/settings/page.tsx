@@ -7,7 +7,6 @@ import { Badge } from "@/components/ui/badge";
 import DashboardHeader from "@/components/hostelowner/dashboard/dashboard-header";
 import DashboardSidebar from "@/components/hostelowner/dashboard/dashboard-sidebar";
 import ChangePasswordForm from "@/components/hostelowner/settings/change-password-form";
-import ThemeSettings from "@/components/hostelowner/settings/theme-settings";
 
 export const metadata: Metadata = {
     title: "Settings | Hostel In",
@@ -54,9 +53,6 @@ export default function SettingsPage() {
 
                         {/* Security Section */}
                         <ChangePasswordForm />
-
-                        {/* Theme & Display Settings */}
-                        <ThemeSettings storageKey="owner-theme-preference" />
                     </div>
                 </div>
             </main>

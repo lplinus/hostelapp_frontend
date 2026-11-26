@@ -35,6 +35,8 @@ interface VacationRentalFiltersSidebarProps {
     readonly totalCount?: number;
     readonly filteredCount?: number;
     readonly isDrawerMode?: boolean;
+    readonly onApply?: () => void;
+    readonly hasPendingChanges?: boolean;
 }
 
 const CATEGORIES = [
@@ -67,6 +69,8 @@ export default function VacationRentalFiltersSidebar({
     totalCount,
     filteredCount,
     isDrawerMode = false,
+    onApply,
+    hasPendingChanges = false,
 }: VacationRentalFiltersSidebarProps) {
     const handleCategoryToggle = (categoryKey: string) => {
         const nextCategories = filters.categories.includes(categoryKey)
@@ -122,16 +126,34 @@ export default function VacationRentalFiltersSidebar({
                             </span>
                         )}
                     </div>
-                    {hasActiveFilters && (
-                        <button
-                            type="button"
-                            onClick={onResetFilters}
-                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-600 hover:text-rose-700 transition-colors cursor-pointer"
-                        >
-                            <RotateCcw size={11} />
-                            Reset
-                        </button>
-                    )}
+                    <div className="flex items-center gap-2">
+                        {hasActiveFilters && (
+                            <button
+                                type="button"
+                                onClick={onResetFilters}
+                                className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-600 hover:text-rose-700 transition-colors cursor-pointer"
+                            >
+                                <RotateCcw size={11} />
+                                Reset
+                            </button>
+                        )}
+                        {onApply && (
+                            <button
+                                type="button"
+                                onClick={onApply}
+                                className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-bold rounded-md transition-all shadow-xs active:scale-95 cursor-pointer ${
+                                    hasPendingChanges
+                                        ? "bg-[#1E1B4B] hover:bg-[#312E81] text-white ring-2 ring-rose-300/50"
+                                        : "bg-[#1E1B4B] hover:bg-[#312E81] text-white"
+                                }`}
+                            >
+                                <span>Apply</span>
+                                {hasPendingChanges && (
+                                    <span className="w-1.5 h-1.5 rounded-full bg-rose-400 animate-pulse" />
+                                )}
+                            </button>
+                        )}
+                    </div>
                 </div>
             )}
 

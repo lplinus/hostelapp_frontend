@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
     getMyHotels,
@@ -22,7 +22,7 @@ import { tokenManager } from "@/lib/token";
 import { toast } from "sonner";
 import type { HotelFormData, RoomFormData, PhotoPreviews, TabType } from "./hotel-management-types";
 
-export function useHotelManagement() {
+export function useHotelManagement(initialTab?: TabType) {
     const { user } = useAuth();
     const queryClient = useQueryClient();
     const [isMounted, setIsMounted] = useState(false);
@@ -31,36 +31,54 @@ export function useHotelManagement() {
     useEffect(() => { setIsMounted(true); }, []);
 
     const router = useRouter();
+    const pathname = usePathname();
     const searchParams = useSearchParams();
-    const tabParam = searchParams.get("tab");
+    const tabParam = searchParams?.get("tab");
+
+    const validTabs: TabType[] = [
+        "properties",
+        "rooms",
+        "bookings",
+    ];
+
+    const resolveTab = (p: string | null | undefined, currentPath?: string): TabType => {
+        if (initialTab && validTabs.includes(initialTab)) return initialTab;
+        if (currentPath) {
+            if (currentPath.includes("/hotel/rooms")) return "rooms";
+            if (currentPath.includes("/hotel/bookings") || currentPath.includes("/hotelbooking")) return "bookings";
+            if (currentPath.includes("/hotel/properties")) return "properties";
+        }
+        if (!p) return "properties";
+        if (p === "property" || p === "properties") return "properties";
+        if (p === "rooms" || p === "room") return "rooms";
+        if (p === "bookings" || p === "booking") return "bookings";
+        return validTabs.includes(p as TabType) ? (p as TabType) : "properties";
+    };
 
     const [isCreating, setIsCreating] = useState(false);
     const [editingHotel, setEditingHotel] = useState<Hotel | null>(null);
     const [searchQuery, setSearchQuery] = useState("");
     const [selectedCityId, setSelectedCityId] = useState<string>("all");
-    const [activeTab, setActiveTab] = useState<TabType>(
-        tabParam === "bookings" ? "bookings" : tabParam === "rooms" ? "rooms" : "properties"
-    );
+    const [activeTab, setActiveTab] = useState<TabType>(resolveTab(tabParam, pathname));
     const [isSwitchingTab, setIsSwitchingTab] = useState(false);
     const [selectedHotelForRooms, setSelectedHotelForRooms] = useState<string>("all");
     const [isMapOpen, setIsMapOpen] = useState(false);
 
     useEffect(() => {
-        const target: TabType = tabParam === "bookings" ? "bookings" : tabParam === "rooms" ? "rooms" : "properties";
+        const target: TabType = resolveTab(tabParam, pathname);
         if (target !== activeTab) {
             setIsSwitchingTab(true);
             setActiveTab(target);
             const timer = setTimeout(() => setIsSwitchingTab(false), 280);
             return () => clearTimeout(timer);
         }
-    }, [tabParam]);
+    }, [tabParam, pathname, initialTab]);
 
     const handleTabChange = (newTab: TabType) => {
         if (newTab === activeTab) return;
         setIsSwitchingTab(true);
         setActiveTab(newTab);
-        const query = newTab === "bookings" ? "bookings" : newTab === "rooms" ? "rooms" : "property";
-        router.replace(`/hotel?tab=${query}`, { scroll: false });
+        router.replace(`/hotel/${newTab}`, { scroll: false });
         setTimeout(() => { setIsSwitchingTab(false); }, 280);
     };
 
@@ -146,8 +164,10 @@ export function useHotelManagement() {
             queryClient.invalidateQueries({ queryKey: ["myHotelsList"] });
             toast.success("Room type added successfully!");
             setRoomTypeModalHotel(null);
-            setRoomFormData({ name: "", category: "deluxe", bed_type: "king", base_price_per_night: "",
-                total_rooms: "5", rooms_available: "5", max_adults: "2", max_children: "1", has_balcony: false, has_view: true });
+            setRoomFormData({
+                name: "", category: "deluxe", bed_type: "king", base_price_per_night: "",
+                total_rooms: "5", rooms_available: "5", max_adults: "2", max_children: "1", has_balcony: false, has_view: true
+            });
         },
         onError: (err: any) => { toast.error(err?.response?.data?.detail || "Failed to add room type."); },
     });
@@ -193,11 +213,13 @@ export function useHotelManagement() {
     });
 
     const resetForm = () => {
-        setFormData({ name: "", tagline: "", hotel_type: "boutique", star_rating: 4,
+        setFormData({
+            name: "", tagline: "", hotel_type: "boutique", star_rating: 4,
             city: cities[0]?.id ? String(cities[0].id) : "", area: "", address: "", postal_code: "",
             latitude: "", longitude: "", check_in_time: "14:00", check_out_time: "11:00",
             cancellation_policy: "free_cancellation", allows_pets: false,
-            description: "", short_description: "", amenities: [] });
+            description: "", short_description: "", amenities: []
+        });
         setFormImageFiles([]); setFormImagePreviews([]);
     };
 

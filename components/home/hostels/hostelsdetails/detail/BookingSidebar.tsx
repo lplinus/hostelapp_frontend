@@ -160,7 +160,7 @@ export default function BookingSidebar({
 
         setIsCheckingAvailability(true);
         const startTime = Date.now();
-        const MIN_WAIT_MS = 6000;
+        const MIN_WAIT_MS = 2000;
 
         try {
             // Find preferred room type (prioritize selectedRoom, fallback to first available room type)

@@ -2,19 +2,21 @@
 
 import React, { useState, useEffect, useCallback } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
+import { Menu } from "lucide-react";
 import { toast } from "sonner";
 import GuestProfileHeader from "./guest-profile-header";
 import GuestProfileStats from "./guest-profile-stats";
-import GuestProfileOverviewCard from "./guest-profile-overview-card";
 import GuestProfileDetailsSection from "./guest-profile-details-section";
 import GuestProfileForm from "./guest-profile-form";
 import GuestAadhaarCard from "./guestdocuments/guest-aadhaar-card";
 import GuestBookingsList from "./guestbookings/guest-bookings-list";
+import GuestRatingReviews from "../ratingreviews/GuestRatingReviews";
 import type { GuestProfile, GuestTripSummary } from "../guest-profile-types";
 import {
     getGuestProfile,
     updateGuestProfile,
     getGuestBookings,
+    getGuestBookingsWithFilters,
     type GuestProfileAPIResponse,
     type GuestBookingAPIResponse,
 } from "@/services/guestservices/guestprofile.service";
@@ -194,21 +196,28 @@ export default function GuestProfileContainer() {
         setIsLoading(true);
         setError(null);
         try {
-            const [apiProfile, apiBookings] = await Promise.all([
+            const [apiProfile, bookingsRes] = await Promise.all([
                 getGuestProfile(),
-                getGuestBookings(),
+                getGuestBookingsWithFilters(),
             ]);
 
-            const mappedBookings = apiBookings.map(mapApiBookingToFrontend);
+            const mappedBookings = (bookingsRes.results || []).map(mapApiBookingToFrontend);
 
-            const completedCount = mappedBookings.filter(
+            // Metrics directly from backend aggregation
+            const completedCount = bookingsRes.counts?.completed ?? mappedBookings.filter(
                 (b) => b.status === "completed"
             ).length;
+            const totalTrips = bookingsRes.counts?.all ?? mappedBookings.length;
+            const reviewsCount = mappedBookings.filter(
+                (b) => b.hasReviewed
+            ).length;
 
-            const mapped = mapApiProfileToFrontend(apiProfile, mappedBookings.length);
+            const mapped = mapApiProfileToFrontend(apiProfile, totalTrips);
             mapped.stats = {
                 ...mapped.stats!,
+                totalTrips,
                 completedStays: completedCount,
+                reviewsCount,
             };
 
             setProfile(mapped);
@@ -254,9 +263,13 @@ export default function GuestProfileContainer() {
             const completedCount = bookings.filter(
                 (b) => b.status === "completed"
             ).length;
+            const reviewsCount = bookings.filter(
+                (b) => b.hasReviewed
+            ).length;
             mapped.stats = {
                 ...mapped.stats!,
                 completedStays: completedCount,
+                reviewsCount,
             };
 
             setProfile(mapped);
@@ -302,34 +315,33 @@ export default function GuestProfileContainer() {
 
     return (
         <div className="space-y-5">
-            <GuestProfileHeader
-                profile={profile}
-                isEditing={isEditing}
-                onToggleEdit={handleToggleEdit}
-            />
-
             {/* VIEW 1: MY BOOKINGS ONLY */}
             {activeTab === "bookings" ? (
                 <div className="space-y-5 animate-in fade-in duration-200">
                     <GuestBookingsList bookings={bookings} />
                 </div>
-            ) : activeTab === "profile" ? (
-                /* VIEW 2: PROFILE & DOCUMENTS ONLY */
+            ) : activeTab === "reviews" || activeTab === "ratingreview" ? (
+                /* VIEW 2: MY RATINGS ONLY */
                 <div className="space-y-5 animate-in fade-in duration-200">
-                    <GuestProfileDetailsSection
+                    <GuestRatingReviews />
+                </div>
+            ) : activeTab === "documents" ? (
+                /* VIEW 3: MY DOCUMENTS ONLY */
+                <div className="space-y-5 animate-in fade-in duration-200">
+                    <GuestAadhaarCard
                         profile={profile}
-                        formData={formData!}
-                        setFormData={setFormData as React.Dispatch<React.SetStateAction<GuestProfile>>}
-                        onSave={handleSave}
-                        isSaving={isSaving}
-                        onAadhaarUpdate={handleAadhaarUpdate}
+                        onUploadSuccess={handleAadhaarUpdate}
                         bookings={bookings}
                     />
                 </div>
-            ) : (
-                /* VIEW 3: GUEST DASHBOARD (Overview & Summary) */
+            ) : activeTab === "profile" ? (
+                /* VIEW 4: PROFILE DETAILS ONLY (View & Edit Profile) */
                 <div className="space-y-5 animate-in fade-in duration-200">
-                    <GuestProfileStats stats={profile.stats} />
+                    <GuestProfileHeader
+                        profile={profile}
+                        isEditing={isEditing}
+                        onToggleEdit={handleToggleEdit}
+                    />
 
                     {isEditing && (
                         <div className="animate-in fade-in duration-200">
@@ -343,11 +355,41 @@ export default function GuestProfileContainer() {
                         </div>
                     )}
 
-                    {/* Snapshot summary card with quick link to profile documents */}
-                    <GuestProfileOverviewCard
+                    <GuestProfileDetailsSection
                         profile={profile}
-                        onGoToProfile={() => router.push("/home/guestprofile?tab=profile")}
+                        formData={formData!}
+                        setFormData={setFormData as React.Dispatch<React.SetStateAction<GuestProfile>>}
+                        onSave={handleSave}
+                        isSaving={isSaving}
+                        onAadhaarUpdate={handleAadhaarUpdate}
+                        bookings={bookings}
                     />
+                </div>
+            ) : (
+                /* VIEW 5: GUEST DASHBOARD OVERVIEW */
+                <div className="space-y-5 animate-in fade-in duration-200">
+                    <div className="bg-card border border-border/80 rounded-lg p-4 sm:p-5 shadow-2xs flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3">
+                            <button
+                                type="button"
+                                onClick={() => window.dispatchEvent(new Event("toggle-sidebar"))}
+                                className="md:hidden p-1.5 -ml-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+                                aria-label="Toggle Navigation"
+                            >
+                                <Menu size={18} />
+                            </button>
+                            <div>
+                                <h1 className="text-base sm:text-xl font-bold tracking-tight text-foreground">
+                                    Dashboard Overview
+                                </h1>
+                                <p className="text-xs text-muted-foreground">
+                                    Welcome back, {profile.fullName || "Guest"}! Overview of your stays and bookings.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <GuestProfileStats stats={profile.stats} />
 
                     {/* Quick Bookings Snapshot */}
                     <div id="guest-bookings">

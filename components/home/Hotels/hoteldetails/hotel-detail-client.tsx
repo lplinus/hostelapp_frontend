@@ -34,7 +34,6 @@ import { toast } from "sonner";
 import { createHotelBooking, checkHotelAvailability } from "@/services/hotelservices/hotel.service";
 import { HotelBookingModal } from "./HotelBookingModal";
 import { HotelMobileBookingBar } from "./HotelMobileBookingBar";
-import { FullPageAvailabilityLoader } from "@/components/ui/FullPageAvailabilityLoader";
 import { loadRazorpayScript } from "@/lib/razorpay";
 import { validateIndianMobile } from "@/lib/validation";
 import { EmailOtpModal } from "@/components/home/booking/steps/EmailOtpModal";
@@ -43,6 +42,20 @@ import { useQuery } from "@tanstack/react-query";
 import { getUserProfile } from "@/services/user.service";
 import HotelRatings from "../hotelsreviews/HotelRatings";
 import HotelReviews from "../hotelsreviews/HotelReviews";
+import dynamic from "next/dynamic";
+
+const PropertyMap = dynamic(
+    () => import("@/components/localmaps/PropertyMap"),
+    {
+        ssr: false,
+        loading: () => (
+            <div className="w-full h-[320px] rounded-2xl bg-slate-100 animate-pulse flex flex-col items-center justify-center gap-2 border border-slate-200">
+                <MapPin className="w-6 h-6 text-slate-400 animate-bounce" />
+                <span className="text-xs font-semibold text-slate-500">Loading Map...</span>
+            </div>
+        ),
+    }
+);
 
 interface HotelDetailClientProps {
     readonly hotel: Hotel;
@@ -50,7 +63,9 @@ interface HotelDetailClientProps {
 
 export default function HotelDetailClient({ hotel }: HotelDetailClientProps) {
     const [selectedRoom, setSelectedRoom] = useState<HotelRoomType | null>(
-        hotel.room_types && hotel.room_types.length > 0 ? hotel.room_types[0] : null
+        hotel.room_types && hotel.room_types.length > 0
+            ? hotel.room_types.find((r) => r.is_available && (r.rooms_available === undefined || r.rooms_available > 0)) || null
+            : null
     );
     const [isSaved, setIsSaved] = useState(false);
     const [highlightBooking, setHighlightBooking] = useState(false);
@@ -156,7 +171,7 @@ export default function HotelDetailClient({ hotel }: HotelDetailClientProps) {
 
         setIsCheckingAvailability(true);
         const startTime = Date.now();
-        const MIN_WAIT_MS = 4000;
+        const MIN_WAIT_MS = 2000;
 
         try {
             const res = await checkHotelAvailability({
@@ -223,6 +238,8 @@ export default function HotelDetailClient({ hotel }: HotelDetailClientProps) {
                     children_count: 0,
                     special_requests: specialRequests.trim() + (razorpayPaymentId ? ` [Razorpay Payment ID: ${razorpayPaymentId}]` : ""),
                     payment_method: paymentMethod,
+                    // Sent so the backend can verify the payment with Razorpay before confirming.
+                    razorpay_payment_id: razorpayPaymentId || "",
                 });
 
                 setConfirmedBooking(booking);
@@ -565,13 +582,17 @@ export default function HotelDetailClient({ hotel }: HotelDetailClientProps) {
                             <div className="space-y-4">
                                 {hotel.room_types && hotel.room_types.length > 0 ? (
                                     hotel.room_types.map((room) => {
+                                        const isRoomAvailable = room.is_available && (room.rooms_available === undefined || room.rooms_available > 0);
                                         const isSelected = selectedRoom?.id === room.id;
                                         return (
                                             <div
                                                 key={room.id}
-                                                className={`p-3.5 sm:px-4 sm:py-3 rounded-xl border transition-all duration-200 ${isSelected
-                                                    ? "border-[#312E81] bg-indigo-50/40 ring-1 ring-[#312E81] shadow-xs"
-                                                    : "border-slate-200 bg-white hover:border-slate-300"
+                                                className={`p-3.5 sm:px-4 sm:py-3 rounded-xl border transition-all duration-200 ${
+                                                    !isRoomAvailable
+                                                        ? "border-slate-200 bg-slate-50/70 opacity-60"
+                                                        : isSelected
+                                                        ? "border-[#312E81] bg-indigo-50/40 ring-1 ring-[#312E81] shadow-xs"
+                                                        : "border-slate-200 bg-white hover:border-slate-300"
                                                     }`}
                                             >
                                                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
@@ -584,6 +605,11 @@ export default function HotelDetailClient({ hotel }: HotelDetailClientProps) {
                                                             <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-slate-100 text-slate-700">
                                                                 {room.category_display || room.room_category}
                                                             </span>
+                                                            {room.room_number && (
+                                                                <span className="text-[10.5px] px-2.5 py-0.5 font-bold rounded-[2px] bg-[#312E81] text-white border border-[#312E81] font-mono tracking-wide shadow-xs uppercase">
+                                                                    Room {room.room_number}
+                                                                </span>
+                                                            )}
                                                             {(room.is_available && (room.rooms_available === undefined || room.rooms_available > 0)) ? (
                                                                 <span className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
                                                                     <CheckCircle2 size={12} className="text-emerald-600 shrink-0" />
@@ -639,15 +665,24 @@ export default function HotelDetailClient({ hotel }: HotelDetailClientProps) {
                                                             </div>
                                                         </div>
 
-                                                        <button
-                                                            onClick={() => handleSelectAndBookRoom(room)}
-                                                            className={`px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-sm text-xs font-semibold tracking-wide transition-all duration-200 active:scale-95 ${isSelected
-                                                                ? "bg-[#312E81] text-white shadow-xs ring-2 ring-[#312E81]/25"
-                                                                : "border border-[#312E81] bg-white text-[#312E81] hover:bg-[#312E81] hover:text-white"
-                                                                }`}
-                                                        >
-                                                            {isSelected ? "Selected" : "Reserve"}
-                                                        </button>
+                                                        {isRoomAvailable ? (
+                                                            <button
+                                                                onClick={() => handleSelectAndBookRoom(room)}
+                                                                className={`px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-sm text-xs font-semibold tracking-wide transition-all duration-200 active:scale-95 cursor-pointer ${isSelected
+                                                                    ? "bg-[#312E81] text-white shadow-xs ring-2 ring-[#312E81]/25"
+                                                                    : "border border-[#312E81] bg-white text-[#312E81] hover:bg-[#312E81] hover:text-white"
+                                                                    }`}
+                                                            >
+                                                                {isSelected ? "Selected" : "Reserve"}
+                                                            </button>
+                                                        ) : (
+                                                            <button
+                                                                disabled
+                                                                className="px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-sm text-xs font-semibold tracking-wide bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed"
+                                                            >
+                                                                Unavailable
+                                                            </button>
+                                                        )}
                                                     </div>
                                                 </div>
                                             </div>
@@ -698,6 +733,22 @@ export default function HotelDetailClient({ hotel }: HotelDetailClientProps) {
                                         {hotel.city_name}
                                     </span>
                                 )}
+                            </div>
+
+                            {/* Interactive Local Map Component */}
+                            <div className="rounded-2xl overflow-hidden shadow-sm border border-slate-200">
+                                <PropertyMap
+                                    initialCenter={
+                                        hotel.longitude && hotel.latitude
+                                            ? [Number(hotel.longitude), Number(hotel.latitude)]
+                                            : undefined
+                                    }
+                                    propertyType="hotel"
+                                    propertyId={hotel.id}
+                                    title={hotel.name}
+                                    address={hotel.address}
+                                    height="340px"
+                                />
                             </div>
 
                             <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 space-y-3">
@@ -778,8 +829,15 @@ export default function HotelDetailClient({ hotel }: HotelDetailClientProps) {
                                     <label className="text-xs font-semibold text-[#1A1916] block mb-1">
                                         Selected Suite
                                     </label>
-                                    <div className="p-2.5 rounded-xl border border-[#D2CABC] bg-[#DBD5C8]/40 text-xs font-semibold text-[#1A1916] flex items-center justify-between">
-                                        <span>{selectedRoom?.category_display || selectedRoom?.name || "Standard Luxury Suite"}</span>
+                                    <div className="p-2.5 rounded-xl border border-[#D2CABC] bg-[#DBD5C8]/40 text-xs font-semibold text-[#1A1916] flex items-center justify-between gap-2">
+                                        <div className="flex items-center gap-1.5 min-w-0">
+                                            <span className="truncate">{selectedRoom?.category_display || selectedRoom?.name || "Standard Luxury Suite"}</span>
+                                            {selectedRoom?.room_number && (
+                                                <span className="text-[10px] px-1.5 py-0.5 font-bold rounded-[2px] bg-[#312E81] text-white font-mono shrink-0 uppercase">
+                                                    Room {selectedRoom.room_number}
+                                                </span>
+                                            )}
+                                        </div>
                                         {selectedRoom && (
                                             (selectedRoom.is_available && (selectedRoom.rooms_available === undefined || selectedRoom.rooms_available > 0)) ? (
                                                 <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-100/70 px-2 py-0.5 rounded-full">
@@ -965,14 +1023,6 @@ export default function HotelDetailClient({ hotel }: HotelDetailClientProps) {
                 totalAmount={totalAmount}
                 onOpenBookingModal={handleBookNow}
                 isCheckingAvailability={isCheckingAvailability}
-            />
-
-            {/* Whole-page availability checking loader */}
-            <FullPageAvailabilityLoader
-                isChecking={isCheckingAvailability}
-                onClose={() => setIsCheckingAvailability(false)}
-                title="Checking Suite Availability"
-                subtitle={`Verifying live room inventory at ${hotel.name}...`}
             />
 
             {/* 8. FULL-SCREEN GALLERY LIGHTBOX - RECTANGULAR WITH LESS SOFT CORNERS & BIGGER SIZE */}

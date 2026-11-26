@@ -5,7 +5,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { Pencil, Trash2, BedDouble, CheckCircle2 } from "lucide-react";
+import { Pencil, Trash2, BedDouble, CheckCircle2, Loader2 } from "lucide-react";
 import type { GroupedRoom } from "@/services/hostelservices/room.service";
 
 interface HostelRoomCategoryTableProps {
@@ -14,6 +14,8 @@ interface HostelRoomCategoryTableProps {
     hostelId: number;
     onEdit: (room: GroupedRoom, hostelId: number) => void;
     onDelete: (room: GroupedRoom) => void;
+    onToggleAvailability?: (room: GroupedRoom) => void;
+    togglingRoomId?: number | null;
 }
 
 export default function HostelRoomCategoryTable({
@@ -22,6 +24,8 @@ export default function HostelRoomCategoryTable({
     hostelId,
     onEdit,
     onDelete,
+    onToggleAvailability,
+    togglingRoomId,
 }: HostelRoomCategoryTableProps) {
     return (
         <div className="overflow-x-auto rounded-xl border border-border/80 bg-card shadow-2xs">
@@ -116,14 +120,39 @@ export default function HostelRoomCategoryTable({
                                 </TableCell>
 
                                 <TableCell className="px-5 py-3.5 whitespace-nowrap">
-                                    <Badge
-                                        className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider border ${room.is_available
-                                            ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border-emerald-200"
-                                            : "bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300 border-red-200"
-                                            }`}
+                                    <button
+                                        type="button"
+                                        disabled={togglingRoomId === room.id}
+                                        onClick={() => onToggleAvailability?.(room)}
+                                        className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider border transition-all cursor-pointer select-none active:scale-95 ${
+                                            room.is_available
+                                                ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border-emerald-200 hover:bg-emerald-100"
+                                                : "bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300 border-red-200 hover:bg-red-100"
+                                        } ${togglingRoomId === room.id ? "opacity-60 cursor-wait" : ""}`}
+                                        title={`Click to mark as ${room.is_available ? "Inactive" : "Live"}`}
                                     >
-                                        {room.is_available ? "Live" : "Inactive"}
-                                    </Badge>
+                                        {togglingRoomId === room.id ? (
+                                            <Loader2 size={10} className="animate-spin text-current shrink-0" />
+                                        ) : (
+                                            <span
+                                                className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                                                    room.is_available ? "bg-emerald-500" : "bg-red-400"
+                                                }`}
+                                            />
+                                        )}
+                                        <span>{room.is_available ? "Live" : "Inactive"}</span>
+                                        <span
+                                            className={`w-4 h-2 rounded-full transition-colors relative flex items-center px-0.5 ${
+                                                room.is_available ? "bg-emerald-600" : "bg-red-300 dark:bg-red-700"
+                                            }`}
+                                        >
+                                            <span
+                                                className={`w-1 h-1 rounded-full bg-white transition-transform duration-200 ${
+                                                    room.is_available ? "translate-x-2" : "translate-x-0"
+                                                }`}
+                                            />
+                                        </span>
+                                    </button>
                                 </TableCell>
 
                                 <TableCell className="px-5 py-3.5 whitespace-nowrap text-right">

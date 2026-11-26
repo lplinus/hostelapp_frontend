@@ -99,7 +99,7 @@ export default async function RootLayout({
             __html: `
               try {
                 const p = window.location.pathname;
-                const isDash = p === '/dashboard' || p.startsWith('/dashboard/') || p === '/settings' || p.startsWith('/settings/') || p === '/rooms' || p.startsWith('/rooms/') || p === '/bookings' || p.startsWith('/bookings/') || p === '/hotel' || p.startsWith('/hotel/') || p === '/hostel' || p.startsWith('/hostel/') || p.startsWith('/vacanrentalbooking') || p.startsWith('/subscription') || p.startsWith('/notification') || p.startsWith('/vendordashboard') || p.startsWith('/usermarketplace') || p === '/home/guestprofile' || p.startsWith('/home/guestprofile');
+                const isDash = p === '/dashboard' || p.startsWith('/dashboard/') || p === '/settings' || p.startsWith('/settings/') || p === '/rooms' || p.startsWith('/rooms/') || p === '/bookings' || p.startsWith('/bookings/') || p === '/hotel' || p.startsWith('/hotel/') || p === '/hostel' || p.startsWith('/hostel/') || p.startsWith('/vacanrentalbooking') || p === '/ratingreview' || p.startsWith('/ratingreview/') || p.startsWith('/subscription') || p.startsWith('/notification') || p.startsWith('/vendordashboard') || p.startsWith('/usermarketplace') || p === '/home/guestprofile' || p.startsWith('/home/guestprofile');
                 if (isDash) {
                   const key = p.startsWith('/home/guestprofile') ? 'guest-theme-preference' : 'owner-theme-preference';
                   const saved = localStorage.getItem(key) || 'system';

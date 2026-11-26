@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import GuestSidebar from "@/components/home/guestprofile/guest-sidebar";
 import GuestSettingsHeader from "@/components/home/guestprofile/settings/guest-settings-header";
-import GuestThemeSettings from "@/components/home/guestprofile/settings/guest-theme-settings";
 import GuestNotificationSettings from "@/components/home/guestprofile/settings/guest-notification-settings";
 import GuestPasswordForm from "@/components/home/guestprofile/settings/guest-password-form";
 
@@ -25,9 +24,6 @@ export default function GuestSettingsPage() {
 
                     {/* Settings Sections - Full Page Width */}
                     <div className="w-full space-y-6">
-                        {/* Theme Section */}
-                        <GuestThemeSettings />
-
                         {/* Account Notifications */}
                         <GuestNotificationSettings />
 

@@ -19,6 +19,7 @@ import {
 
 interface HotelsLayoutProps {
     readonly hotels: readonly Hotel[];
+    readonly initialSearchId?: string;
 }
 
 const INITIAL_FILTERS: HotelFilterState = {
@@ -31,9 +32,11 @@ const INITIAL_FILTERS: HotelFilterState = {
     selectedAmenities: [],
 };
 
-export default function HotelsLayout({ hotels }: HotelsLayoutProps) {
-    const [filters, setFilters] = useState<HotelFilterState>(INITIAL_FILTERS);
-    const [searchInput, setSearchInput] = useState(filters.searchQuery);
+export default function HotelsLayout({ hotels, initialSearchId }: HotelsLayoutProps) {
+    const searchIdRef = useRef<string>(initialSearchId || `s_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`);
+    const [appliedFilters, setAppliedFilters] = useState<HotelFilterState>(INITIAL_FILTERS);
+    const [stagedFilters, setStagedFilters] = useState<HotelFilterState>(INITIAL_FILTERS);
+    const [searchInput, setSearchInput] = useState(appliedFilters.searchQuery);
     const [backendHotels, setBackendHotels] = useState<Hotel[] | null>(null);
     const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
     const [isFiltering, setIsFiltering] = useState(false);
@@ -48,27 +51,29 @@ export default function HotelsLayout({ hotels }: HotelsLayoutProps) {
         setIsFiltering(true);
         const timer = setTimeout(async () => {
             try {
-                const params: Record<string, string | number | boolean | undefined> = {};
-                if (filters.searchQuery.trim()) {
-                    params.search = filters.searchQuery.trim();
+                const params: Record<string, string | number | boolean | undefined> = {
+                    search_id: searchIdRef.current,
+                };
+                if (appliedFilters.searchQuery.trim()) {
+                    params.search = appliedFilters.searchQuery.trim();
                 }
-                if (filters.starRatings.length > 0) {
-                    params.star_rating = filters.starRatings.join(",");
+                if (appliedFilters.starRatings.length > 0) {
+                    params.star_rating = appliedFilters.starRatings.join(",");
                 }
-                if (filters.hotelTypes.length > 0) {
-                    params.hotel_type = filters.hotelTypes.join(",");
+                if (appliedFilters.hotelTypes.length > 0) {
+                    params.hotel_type = appliedFilters.hotelTypes.join(",");
                 }
-                if (filters.maxPrice < 250000) {
-                    params.max_price = filters.maxPrice;
+                if (appliedFilters.maxPrice < 250000) {
+                    params.max_price = appliedFilters.maxPrice;
                 }
-                if (filters.freeCancellationOnly) {
+                if (appliedFilters.freeCancellationOnly) {
                     params.free_cancellation = true;
                 }
-                if (filters.petsAllowedOnly) {
+                if (appliedFilters.petsAllowedOnly) {
                     params.allows_pets = true;
                 }
-                if (filters.selectedAmenities.length > 0) {
-                    params.amenities = filters.selectedAmenities.join(",");
+                if (appliedFilters.selectedAmenities.length > 0) {
+                    params.amenities = appliedFilters.selectedAmenities.join(",");
                 }
 
                 const res = await getHotels(params);
@@ -83,147 +88,49 @@ export default function HotelsLayout({ hotels }: HotelsLayoutProps) {
         }, 300);
 
         return () => clearTimeout(timer);
-    }, [filters]);
+    }, [appliedFilters]);
 
-    // Dynamic Filter Engine (operates on backend results or initial hotels fallback)
-    const baseHotels = backendHotels ?? hotels;
-    const filteredHotels = useMemo(() => {
-        return baseHotels.filter((hotel) => {
-            // 1. Search Query (name, area, city, tagline)
-            if (!backendHotels && filters.searchQuery.trim()) {
-                const stopWords = new Set(["hotel", "hotels", "in", "near", "at", "for", "with", "best", "top", "stay", "stays"]);
-                const tokens = filters.searchQuery
-                    .toLowerCase()
-                    .replace(/[^\w\s-]/g, " ")
-                    .split(/\s+/)
-                    .filter((t) => t.length > 1 && !stopWords.has(t));
+    // Properties directly served by backend API (with backend banner mutual exclusion)
+    const filteredHotels = backendHotels ?? hotels;
+    const finalHotels = filteredHotels;
 
-                const searchableText = `${hotel.name} ${hotel.area_name || ""} ${hotel.city_name || ""} ${hotel.tagline || ""} ${hotel.address || ""}`.toLowerCase();
-                if (tokens.length > 0) {
-                    const matchesAny = tokens.some((t) => searchableText.includes(t));
-                    if (!matchesAny) return false;
-                } else {
-                    const query = filters.searchQuery.toLowerCase();
-                    if (!searchableText.includes(query)) return false;
-                }
-            }
-
-            // 2. Star Rating
-            if (filters.starRatings.length > 0) {
-                const hotelStars = hotel.star_rating || 5;
-                if (!filters.starRatings.includes(hotelStars)) {
-                    return false;
-                }
-            }
-
-            // 3. Hotel Types
-            if (filters.hotelTypes.length > 0) {
-                const currentType = (hotel.hotel_type || "").toLowerCase();
-                if (!filters.hotelTypes.includes(currentType)) {
-                    return false;
-                }
-            }
-
-            // 4. Max Price
-            const startingPrice = parseFloat(hotel.starting_price_per_night || "0");
-            if (startingPrice > 0 && startingPrice > filters.maxPrice) {
-                return false;
-            }
-
-            // 5. Free Cancellation
-            if (filters.freeCancellationOnly && hotel.cancellation_policy !== "free_cancellation") {
-                return false;
-            }
-
-            // 6. Pets Allowed
-            if (filters.petsAllowedOnly && !hotel.allows_pets) {
-                return false;
-            }
-
-            // 7. Amenities
-            if (filters.selectedAmenities.length > 0) {
-                const hotelAmenityNames = (hotel.amenities_list || []).map((a) => a.name.toLowerCase());
-                const matchesAllAmenities = filters.selectedAmenities.every((amenity) =>
-                    hotelAmenityNames.includes(amenity.toLowerCase())
-                );
-                if (!matchesAllAmenities) {
-                    return false;
-                }
-            }
-
-            return true;
-        });
-    }, [baseHotels, filters]);
-
-    // Top 4 Sponsored Hotels (dynamically loaded & location-aware)
-    const [sponsoredHotels, setSponsoredHotels] = useState<Hotel[]>([]);
-
-    const handleSponsoredHotelsLoaded = useCallback((campaigns: any[]) => {
-        const top4 = (campaigns || []).slice(0, 4);
-        const mapped: Hotel[] = [];
-
-        for (const c of top4) {
-            const existing = baseHotels.find(
-                (h) => String(h.id) === String(c.hotel) || (c.target_property_slug && h.slug === c.target_property_slug)
-            );
-            if (existing) {
-                mapped.push({
-                    ...existing,
-                    is_sponsored: true,
-                    campaign_id: c.id,
-                });
-            } else if (c.target_property_title && c.target_property_slug) {
-                mapped.push({
-                    id: String(c.hotel || c.id),
-                    name: c.target_property_title,
-                    slug: c.target_property_slug,
-                    city_name: c.target_property_city || "City",
-                    address: c.target_property_address || c.target_property_city || "",
-                    starting_price_per_night: String(c.target_property_price || "0"),
-                    rating_avg: String(c.target_property_rating || "5.0"),
-                    star_rating: 5,
-                    hotel_type: "hotel",
-                    hotel_type_display: "Hotel",
-                    images: c.property_image_url ? [{ id: 1, image: c.property_image_url, is_primary: true }] : [],
-                    is_sponsored: true,
-                    campaign_id: c.id,
-                    is_active: true,
-                    is_featured: true,
-                    is_toprated: true,
-                    is_verified: true,
-                    allows_pets: false,
-                    cancellation_policy: "free_cancellation",
-                    check_in_time: "14:00",
-                    check_out_time: "11:00",
-                    rating_count: 28,
-                });
-            }
-        }
-        setSponsoredHotels(mapped);
-    }, [baseHotels]);
-
-    // Combine Top 4 Sponsored Hotels at the beginning with non-duplicate organic listings
-    const finalHotels = useMemo(() => {
-        if (!sponsoredHotels.length) return filteredHotels;
-        const sponsoredIds = new Set(sponsoredHotels.map((s) => String(s.id)));
-        const nonDuplicateFiltered = filteredHotels.filter((h) => !sponsoredIds.has(String(h.id)));
-        return [...sponsoredHotels, ...nonDuplicateFiltered];
-    }, [sponsoredHotels, filteredHotels]);
+    const hasPendingChanges = useMemo(() => {
+        return JSON.stringify(stagedFilters) !== JSON.stringify(appliedFilters);
+    }, [stagedFilters, appliedFilters]);
 
     const activeFiltersCount = useMemo(() => {
         let count = 0;
-        if (filters.starRatings.length > 0) count += filters.starRatings.length;
-        if (filters.hotelTypes.length > 0) count += filters.hotelTypes.length;
-        if (filters.maxPrice < 250000) count += 1;
-        if (filters.freeCancellationOnly) count += 1;
-        if (filters.petsAllowedOnly) count += 1;
-        if (filters.selectedAmenities.length > 0) count += filters.selectedAmenities.length;
-        if (filters.searchQuery.trim()) count += 1;
+        if (appliedFilters.starRatings.length > 0) count += appliedFilters.starRatings.length;
+        if (appliedFilters.hotelTypes.length > 0) count += appliedFilters.hotelTypes.length;
+        if (appliedFilters.maxPrice < 250000) count += 1;
+        if (appliedFilters.freeCancellationOnly) count += 1;
+        if (appliedFilters.petsAllowedOnly) count += 1;
+        if (appliedFilters.selectedAmenities.length > 0) count += appliedFilters.selectedAmenities.length;
+        if (appliedFilters.searchQuery.trim()) count += 1;
         return count;
-    }, [filters]);
+    }, [appliedFilters]);
+
+    const stagedFiltersCount = useMemo(() => {
+        let count = 0;
+        if (stagedFilters.starRatings.length > 0) count += stagedFilters.starRatings.length;
+        if (stagedFilters.hotelTypes.length > 0) count += stagedFilters.hotelTypes.length;
+        if (stagedFilters.maxPrice < 250000) count += 1;
+        if (stagedFilters.freeCancellationOnly) count += 1;
+        if (stagedFilters.petsAllowedOnly) count += 1;
+        if (stagedFilters.selectedAmenities.length > 0) count += stagedFilters.selectedAmenities.length;
+        if (stagedFilters.searchQuery.trim()) count += 1;
+        return count;
+    }, [stagedFilters]);
+
+    const handleApplyFilters = () => {
+        setAppliedFilters(stagedFilters);
+        setIsMobileFilterOpen(false);
+    };
 
     const handleResetFilters = () => {
-        setFilters(INITIAL_FILTERS);
+        setStagedFilters(INITIAL_FILTERS);
+        setAppliedFilters(INITIAL_FILTERS);
+        setSearchInput("");
         setBackendHotels(null);
     };
 
@@ -287,7 +194,9 @@ export default function HotelsLayout({ hotels }: HotelsLayoutProps) {
                                     onKeyDown={(e) => {
                                         if (e.key === "Enter") {
                                             e.preventDefault();
-                                            setFilters((prev) => ({ ...prev, searchQuery: searchInput.trim() }));
+                                            const trimmed = searchInput.trim();
+                                            setStagedFilters((prev) => ({ ...prev, searchQuery: trimmed }));
+                                            setAppliedFilters((prev) => ({ ...prev, searchQuery: trimmed }));
                                             const section = document.getElementById("hotels-listing-section");
                                             if (section) {
                                                 section.scrollIntoView({ behavior: "smooth" });
@@ -301,7 +210,8 @@ export default function HotelsLayout({ hotels }: HotelsLayoutProps) {
                                         type="button"
                                         onClick={() => {
                                             setSearchInput("");
-                                            setFilters((prev) => ({ ...prev, searchQuery: "" }));
+                                            setStagedFilters((prev) => ({ ...prev, searchQuery: "" }));
+                                            setAppliedFilters((prev) => ({ ...prev, searchQuery: "" }));
                                         }}
                                         className="p-1.5 mr-1 text-slate-400 hover:text-slate-700 rounded transition-colors"
                                         aria-label="Clear search"
@@ -312,7 +222,9 @@ export default function HotelsLayout({ hotels }: HotelsLayoutProps) {
                                 <button
                                     type="button"
                                     onClick={() => {
-                                        setFilters((prev) => ({ ...prev, searchQuery: searchInput.trim() }));
+                                        const trimmed = searchInput.trim();
+                                        setStagedFilters((prev) => ({ ...prev, searchQuery: trimmed }));
+                                        setAppliedFilters((prev) => ({ ...prev, searchQuery: trimmed }));
                                         const section = document.getElementById("hotels-listing-section");
                                         if (section) {
                                             section.scrollIntoView({ behavior: "smooth" });
@@ -334,9 +246,10 @@ export default function HotelsLayout({ hotels }: HotelsLayoutProps) {
                                         type="button"
                                         onClick={() => {
                                             setSearchInput(city);
-                                            setFilters((prev) => ({ ...prev, searchQuery: city }));
+                                            setStagedFilters((prev) => ({ ...prev, searchQuery: city }));
+                                            setAppliedFilters((prev) => ({ ...prev, searchQuery: city }));
                                         }}
-                                        className={`px-2.5 py-1 rounded-md backdrop-blur-sm border transition-all font-medium text-xs active:scale-95 ${filters.searchQuery.toLowerCase() === city.toLowerCase()
+                                        className={`px-2.5 py-1 rounded-md backdrop-blur-sm border transition-all font-medium text-xs active:scale-95 ${appliedFilters.searchQuery.toLowerCase() === city.toLowerCase()
                                             ? "bg-white text-[#0F172A] border-white font-semibold"
                                             : "bg-white/10 hover:bg-white/20 text-white border-white/10"
                                             }`}
@@ -351,10 +264,7 @@ export default function HotelsLayout({ hotels }: HotelsLayoutProps) {
             </section>
 
             {/* DYNAMIC TOP ROTATING AD BANNER (Location-Aware) */}
-            <HotelAdBanner
-                activeCity={filters.searchQuery}
-                onSponsoredLoaded={handleSponsoredHotelsLoaded}
-            />
+            <HotelAdBanner activeCity={appliedFilters.searchQuery} searchId={searchIdRef.current} />
 
             {/* MAIN CONTENT AREA */}
             <div id="hotels-listing-section" className="max-w-7xl mx-auto px-4 sm:px-6 pt-6 pb-24 sm:pb-16 scroll-mt-6">
@@ -394,9 +304,11 @@ export default function HotelsLayout({ hotels }: HotelsLayoutProps) {
                     <div className="hidden lg:block lg:col-span-4 h-full">
                         <div className="sticky top-20">
                             <HotelFiltersSidebar
-                                filters={filters}
-                                onFilterChange={setFilters}
+                                filters={stagedFilters}
+                                onFilterChange={setStagedFilters}
                                 onReset={handleResetFilters}
+                                onApply={handleApplyFilters}
+                                hasPendingChanges={hasPendingChanges}
                                 totalCount={hotels.length}
                                 filteredCount={filteredHotels.length}
                             />
@@ -406,7 +318,15 @@ export default function HotelsLayout({ hotels }: HotelsLayoutProps) {
             </div>
 
             {/* OFF-CANVAS RIGHT-SIDE SLIDE-OVER DRAWER (Fully Mobile-Optimized) */}
-            <Sheet open={isMobileFilterOpen} onOpenChange={setIsMobileFilterOpen}>
+            <Sheet
+                open={isMobileFilterOpen}
+                onOpenChange={(open) => {
+                    setIsMobileFilterOpen(open);
+                    if (!open) {
+                        setStagedFilters(appliedFilters);
+                    }
+                }}
+            >
                 <SheetContent
                     side="right"
                     showCloseButton={false}
@@ -423,9 +343,9 @@ export default function HotelsLayout({ hotels }: HotelsLayoutProps) {
                                     <SheetTitle className="text-sm sm:text-base font-extrabold text-slate-950 tracking-tight truncate">
                                         Filter Stays
                                     </SheetTitle>
-                                    {activeFiltersCount > 0 && (
+                                    {stagedFiltersCount > 0 && (
                                         <span className="text-[10px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-100 px-1.5 py-0.5 rounded-full shrink-0">
-                                            {activeFiltersCount} active
+                                            {stagedFiltersCount} selected
                                         </span>
                                     )}
                                 </div>
@@ -435,7 +355,7 @@ export default function HotelsLayout({ hotels }: HotelsLayoutProps) {
                             </div>
                         </div>
                         <div className="flex items-center gap-2 shrink-0 ml-2">
-                            {activeFiltersCount > 0 && (
+                            {stagedFiltersCount > 0 && (
                                 <button
                                     type="button"
                                     onClick={handleResetFilters}
@@ -453,9 +373,11 @@ export default function HotelsLayout({ hotels }: HotelsLayoutProps) {
                     {/* Scrollable Body */}
                     <div className="flex-1 overflow-y-auto px-4 sm:px-5 py-4 overscroll-contain [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
                         <HotelFiltersSidebar
-                            filters={filters}
-                            onFilterChange={setFilters}
+                            filters={stagedFilters}
+                            onFilterChange={setStagedFilters}
                             onReset={handleResetFilters}
+                            onApply={handleApplyFilters}
+                            hasPendingChanges={hasPendingChanges}
                             totalCount={hotels.length}
                             filteredCount={filteredHotels.length}
                             isDrawerMode={true}
@@ -467,23 +389,28 @@ export default function HotelsLayout({ hotels }: HotelsLayoutProps) {
                         <button
                             type="button"
                             onClick={handleResetFilters}
-                            disabled={activeFiltersCount === 0}
-                            className={`px-3.5 py-2.5 text-xs font-bold rounded-lg transition-colors border cursor-pointer ${
-                                activeFiltersCount > 0
-                                    ? "text-slate-800 hover:text-slate-950 hover:bg-slate-100 border-slate-200"
-                                    : "text-slate-300 border-slate-100 cursor-not-allowed opacity-60"
-                            }`}
+                            disabled={stagedFiltersCount === 0}
+                            className={`px-3.5 py-2.5 text-xs font-bold rounded-lg transition-colors border cursor-pointer ${stagedFiltersCount > 0
+                                ? "text-slate-800 hover:text-slate-950 hover:bg-slate-100 border-slate-200"
+                                : "text-slate-300 border-slate-100 cursor-not-allowed opacity-60"
+                                }`}
                         >
                             Reset All
                         </button>
-                        <SheetClose asChild>
-                            <button
-                                type="button"
-                                className="flex-1 py-2.5 px-4 bg-[#1E1B4B] hover:bg-[#312E81] text-white text-xs sm:text-sm font-bold rounded-lg transition-all shadow-md active:scale-98 cursor-pointer text-center"
-                            >
-                                Show {filteredHotels.length} Stays
-                            </button>
-                        </SheetClose>
+                        <button
+                            type="button"
+                            onClick={handleApplyFilters}
+                            className={`flex-1 py-2.5 px-4 text-white text-xs sm:text-sm font-bold rounded-lg transition-all shadow-md active:scale-98 cursor-pointer text-center flex items-center justify-center gap-1.5 ${
+                                hasPendingChanges
+                                    ? "bg-[#1E1B4B] hover:bg-[#312E81] ring-2 ring-indigo-300/50"
+                                    : "bg-[#1E1B4B] hover:bg-[#312E81]"
+                            }`}
+                        >
+                            <span>Show Stays</span>
+                            {hasPendingChanges && (
+                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                            )}
+                        </button>
                     </div>
                 </SheetContent>
             </Sheet>

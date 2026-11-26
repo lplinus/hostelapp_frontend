@@ -1,6 +1,23 @@
 import { APIClient } from './client';
 import { tokenManager } from '@/lib/token';
-import { refreshAccessToken } from '@/lib/auth';
+import { refreshAccessToken, isBackendUnavailable } from '@/lib/auth';
+import { toast } from 'sonner';
+
+/**
+ * Backend unreachable: keep the user on the page (no logout / redirect loop),
+ * show one deduplicated notice, and let React Query retry later.
+ */
+function backendUnavailableError(): Error {
+    if (typeof window !== 'undefined') {
+        toast.error('Server is not reachable', {
+            id: 'backend-unavailable',
+            description: 'We will reconnect automatically when it is back.',
+        });
+    }
+    const err = new Error('Server is not reachable. Please try again shortly.') as Error & { status?: number };
+    err.status = 503;
+    return err;
+}
 
 /**
  * Read a cookie value by name (client-side only).
@@ -53,6 +70,7 @@ class AuthAPIClient extends APIClient {
         if (isAuthenticated) {
             finalToken = await ensureAccessToken();
             if (!finalToken) {
+                 if (isBackendUnavailable()) throw backendUnavailableError();
                  if (typeof window !== 'undefined') {
                      tokenManager.clearAccessToken();
                      tokenManager.clearAuthFlag();
@@ -110,7 +128,9 @@ class AuthAPIClient extends APIClient {
                     return await super.fetch<T>(endpoint, method, retryOptions);
                 }
 
-                // 🔥 Hard logout (clean)
+                if (isBackendUnavailable()) throw backendUnavailableError();
+
+                // 🔥 Hard logout (clean) — only when the session is really invalid
                 if (typeof window !== 'undefined') {
                     tokenManager.clearAccessToken();
                     tokenManager.clearAuthFlag();

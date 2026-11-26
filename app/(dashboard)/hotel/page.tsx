@@ -17,7 +17,7 @@ export default function HotelOwnerPage() {
                 <DashboardHeader />
                 <div className="flex-1 max-w-[1400px] w-full mx-auto">
                     <Suspense fallback={null}>
-                        <HotelOwnerManagement />
+                        <HotelOwnerManagement initialTab="properties" />
                     </Suspense>
                 </div>
             </main>

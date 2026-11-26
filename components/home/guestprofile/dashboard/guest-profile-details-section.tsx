@@ -5,7 +5,6 @@ import { User, MapPin, Shield, Calendar, Phone, Mail, FileText, CheckCircle2, Ey
 import { Badge } from "@/components/ui/badge";
 import { maskEmail, maskPhone } from "../mask-utils";
 import GuestProfileForm from "./guest-profile-form";
-import GuestAadhaarCard from "./guestdocuments/guest-aadhaar-card";
 import type { GuestProfile, GuestTripSummary } from "../guest-profile-types";
 
 interface GuestProfileDetailsSectionProps {
@@ -14,7 +13,7 @@ interface GuestProfileDetailsSectionProps {
     setFormData: React.Dispatch<React.SetStateAction<GuestProfile>>;
     onSave: (e: React.FormEvent) => void;
     isSaving: boolean;
-    onAadhaarUpdate: (updated: Partial<GuestProfile>) => void;
+    onAadhaarUpdate?: (updated: Partial<GuestProfile>) => void;
     bookings?: GuestTripSummary[];
 }
 
@@ -38,10 +37,10 @@ export default function GuestProfileDetailsSection({
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-border/60">
                     <div>
                         <h2 className="text-base sm:text-lg font-bold text-foreground">
-                            Profile Details & Documents
+                            Profile Details
                         </h2>
                         <p className="text-xs text-muted-foreground">
-                            Manage your personal credentials, contact info, emergency contacts, and KYC Aadhaar documents.
+                            Manage your personal credentials, contact info, and emergency contacts.
                         </p>
                     </div>
                     <button
@@ -153,15 +152,6 @@ export default function GuestProfileDetailsSection({
                         />
                     </div>
                 )}
-            </div>
-
-            {/* Document Verification & Upload Card */}
-            <div>
-                <GuestAadhaarCard
-                    profile={profile}
-                    onUploadSuccess={onAadhaarUpdate}
-                    bookings={bookings}
-                />
             </div>
         </div>
     );

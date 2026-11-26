@@ -178,6 +178,24 @@ export function useHostelRooms(initialGroupedRooms: readonly GroupedHostelRooms[
             return matchesHostelName || matchesRoom;
         });
 
+    const [togglingRoomId, setTogglingRoomId] = useState<number | null>(null);
+
+    const toggleAvailability = (room: any) => {
+        setTogglingRoomId(room.id);
+        const nextState = !room.is_available;
+        updateRoom(room.id, { is_available: nextState })
+            .then(() => {
+                queryClient.invalidateQueries({ queryKey: ["groupedRooms"] });
+                toast.success(`Room marked as ${nextState ? "Live" : "Inactive"}`);
+            })
+            .catch((err) => {
+                toast.error(err?.message || "Failed to toggle room status");
+            })
+            .finally(() => {
+                setTogglingRoomId(null);
+            });
+    };
+
     return {
         groupedRooms,
         filteredGroupedRooms,
@@ -208,6 +226,8 @@ export function useHostelRooms(initialGroupedRooms: readonly GroupedHostelRooms[
         toggleAllHostels,
         refetch,
         isRefetching,
+        toggleAvailability,
+        togglingRoomId,
     };
 }
 

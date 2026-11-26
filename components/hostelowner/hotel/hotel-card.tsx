@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import type { Hotel } from "@/types/hotel.types";
 import type { UseMutationResult } from "@tanstack/react-query";
 import type { TabType } from "./hotel-management-types";
@@ -17,6 +18,14 @@ import {
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import {
+    Dialog,
+    DialogContent,
+    DialogHeader,
+    DialogTitle,
+    DialogDescription,
+    DialogFooter,
+} from "@/components/ui/dialog";
 
 interface HotelCardProps {
     hotel: Hotel;
@@ -31,6 +40,7 @@ export default function HotelCard({
     hotel, startEdit, setPhotoModalHotel, setSelectedHotelForRooms,
     handleTabChange, deleteMutation,
 }: HotelCardProps) {
+    const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
     const roomCount = hotel.room_types?.length || 0;
     const imagesCount = hotel.images?.length || 0;
     const coverImg = hotel.images?.[0]?.image || hotel.og_image;
@@ -167,13 +177,46 @@ export default function HotelCard({
                             >
                                 <Pencil size={13} className="text-white" />
                             </Button>
-                            <Button size="icon" className="w-8 h-8 text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/30 rounded-md border border-rose-200 dark:border-rose-900 cursor-pointer flex items-center justify-center hover:bg-rose-600 hover:text-white transition-colors shrink-0" disabled={deleteMutation.isPending} onClick={() => { if (confirm(`Are you sure you want to delete ${hotel.name}?`)) { deleteMutation.mutate(hotel.id); } }} title="Delete Hotel">
+                            <Button size="icon" className="w-8 h-8 text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/30 rounded-md border border-rose-200 dark:border-rose-900 cursor-pointer flex items-center justify-center hover:bg-rose-600 hover:text-white transition-colors shrink-0" disabled={deleteMutation.isPending} onClick={() => setConfirmDeleteOpen(true)} title="Delete Hotel">
                                 <Trash2 size={13} />
                             </Button>
                         </div>
                     </div>
                 </div>
             </div>
+
+            <Dialog open={confirmDeleteOpen} onOpenChange={setConfirmDeleteOpen}>
+                <DialogContent className="max-w-md p-5 rounded-xl border border-border bg-card shadow-lg">
+                    <DialogHeader className="space-y-1.5">
+                        <DialogTitle className="text-sm font-bold flex items-center gap-2 text-foreground">
+                            <span className="w-7 h-7 rounded-md bg-rose-500/10 border border-rose-500/25 flex items-center justify-center shrink-0">
+                                <Trash2 size={14} className="text-rose-600" />
+                            </span>
+                            <span>Delete Hotel</span>
+                        </DialogTitle>
+                        <DialogDescription className="text-xs text-muted-foreground pl-9">
+                            Are you sure you want to delete &ldquo;{hotel.name}&rdquo;? This action cannot be undone.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter className="pt-3 border-t border-border/60 gap-2">
+                        <Button type="button" variant="outline" size="sm" onClick={() => setConfirmDeleteOpen(false)} className="h-8 px-3.5 text-xs font-semibold rounded-sm cursor-pointer">
+                            Cancel
+                        </Button>
+                        <Button
+                            type="button"
+                            size="sm"
+                            disabled={deleteMutation.isPending}
+                            onClick={() => {
+                                deleteMutation.mutate(hotel.id);
+                                setConfirmDeleteOpen(false);
+                            }}
+                            className="h-8 px-3.5 text-xs font-semibold rounded-sm bg-rose-600 hover:bg-rose-700 text-white cursor-pointer"
+                        >
+                            Delete Hotel
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </Card>
     );
 }

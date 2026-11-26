@@ -26,6 +26,7 @@ import {
     PawPrint,
     Check,
     AlertCircle,
+    XCircle,
     Home,
     Building,
     FileText,
@@ -39,6 +40,20 @@ import { isExternalImage } from "@/lib/utils";
 import { toast } from "sonner";
 import { VacationRentalBookingModal } from "./VacationRentalBookingModal";
 import { VacationRentalMobileBookingBar } from "./VacationRentalMobileBookingBar";
+import dynamic from "next/dynamic";
+
+const PropertyMap = dynamic(
+    () => import("@/components/localmaps/PropertyMap"),
+    {
+        ssr: false,
+        loading: () => (
+            <div className="w-full h-[320px] rounded-2xl bg-slate-100 animate-pulse flex flex-col items-center justify-center gap-2 border border-slate-200">
+                <MapPin className="w-6 h-6 text-slate-400 animate-bounce" />
+                <span className="text-xs font-semibold text-slate-500">Loading Map...</span>
+            </div>
+        ),
+    }
+);
 
 function formatTime(timeStr?: string): string {
     if (!timeStr) return "";
@@ -54,7 +69,6 @@ function formatTime(timeStr?: string): string {
         return timeStr;
     }
 }
-import { FullPageAvailabilityLoader } from "@/components/ui/FullPageAvailabilityLoader";
 import { loadRazorpayScript } from "@/lib/razorpay";
 import { validateIndianMobile } from "@/lib/validation";
 import { EmailOtpModal } from "@/components/home/booking/steps/EmailOtpModal";
@@ -220,7 +234,7 @@ export default function VacationRentalDetailClient({ rental }: VacationRentalDet
 
         setIsCheckingAvailability(true);
         const startTime = Date.now();
-        const MIN_WAIT_MS = 6000;
+        const MIN_WAIT_MS = 2000;
 
         try {
             const res = await checkVacationRentalAvailability({
@@ -605,9 +619,22 @@ export default function VacationRentalDetailClient({ rental }: VacationRentalDet
                         <div className="space-y-4">
                             <div className="flex items-center justify-between pb-4 border-b border-slate-100">
                                 <div>
-                                    <h2 className="text-xl font-bold text-slate-950 tracking-tight">
-                                        Entire {rental.category_display || "Home"} hosted by {rental.host_name || "Superhost"}
-                                    </h2>
+                                    <div className="flex flex-wrap items-center gap-2 mb-1">
+                                        <h2 className="text-xl font-bold text-slate-950 tracking-tight">
+                                            Entire {rental.category_display || "Home"} hosted by {rental.host_name || "Superhost"}
+                                        </h2>
+                                        {rental.is_active === false ? (
+                                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-700 bg-rose-50 px-2 py-0.5 rounded-full border border-rose-200">
+                                                <XCircle size={12} className="text-rose-600" />
+                                                Currently Unavailable
+                                            </span>
+                                        ) : (
+                                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                                                <CheckCircle2 size={12} className="text-emerald-600" />
+                                                Available
+                                            </span>
+                                        )}
+                                    </div>
                                     <p className="text-xs text-slate-700 mt-0.5 font-medium">
                                         {rental.max_guests} guests • {rental.bedrooms} bedrooms • {rental.beds} beds • {rental.bathrooms} baths
                                     </p>
@@ -665,16 +692,32 @@ export default function VacationRentalDetailClient({ rental }: VacationRentalDet
                             </p>
                         </div>
 
-                        {/* Sleeping Arrangements */}
+                        {/* Sleeping Arrangements / Rooms Section */}
                         <div className="border-t border-slate-200/80 pt-8 space-y-4">
-                            <h3 className="text-xl font-bold text-slate-950 tracking-tight">Where you'll sleep</h3>
+                            <div className="flex items-center justify-between">
+                                <h3 className="text-xl font-bold text-slate-950 tracking-tight">Where you'll sleep</h3>
+                                {rental.is_active === false ? (
+                                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-700 bg-rose-50 px-2.5 py-0.5 rounded-full border border-rose-200">
+                                        <XCircle size={12} className="text-rose-600" />
+                                        Units Currently Unavailable
+                                    </span>
+                                ) : (
+                                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
+                                        <CheckCircle2 size={12} className="text-emerald-600" />
+                                        Available for Stays
+                                    </span>
+                                )}
+                            </div>
                             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                                 {Array.from({ length: rental.bedrooms }).map((_, i) => (
                                     <div
                                         key={i}
-                                        className="p-4 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2"
+                                        className={`p-4 rounded-xl border transition-all space-y-2 ${rental.is_active === false
+                                            ? "border-slate-200 bg-slate-100/70 opacity-60"
+                                            : "border-slate-200 bg-slate-50/70"
+                                            }`}
                                     >
-                                        <Bed size={20} className="text-[#312E81]" />
+                                        <Bed size={20} className={rental.is_active === false ? "text-slate-400" : "text-[#312E81]"} />
                                         <div>
                                             <p className="text-xs font-bold text-slate-950">Bedroom {i + 1}</p>
                                             <p className="text-[11px] text-slate-700 font-medium">1 King/Queen Bed</p>
@@ -727,6 +770,70 @@ export default function VacationRentalDetailClient({ rental }: VacationRentalDet
                                     <span className="font-semibold text-slate-950">
                                         {rental.allows_smoking ? "Smoking allowed" : "No smoking"}
                                     </span>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Location & Property Address (Directly below House Rules) */}
+                        <div className="border-t border-slate-200/80 pt-8 space-y-4">
+                            <div className="flex items-center justify-between">
+                                <h3 className="text-xl font-bold text-slate-950 tracking-tight flex items-center gap-2">
+                                    <MapPin size={18} className="text-[#312E81]" />
+                                    Where you'll be
+                                </h3>
+                                {rental.city_name && (
+                                    <span className="text-xs font-bold text-[#312E81] bg-indigo-50 border border-indigo-200/80 px-2.5 py-1 rounded-lg">
+                                        {rental.city_name}
+                                    </span>
+                                )}
+                            </div>
+
+                            {/* Interactive Local Map Component */}
+                            <div className="rounded-2xl overflow-hidden shadow-sm border border-slate-200">
+                                <PropertyMap
+                                    initialCenter={
+                                        rental.longitude && rental.latitude
+                                            ? [Number(rental.longitude), Number(rental.latitude)]
+                                            : undefined
+                                    }
+                                    propertyType="vacation_rental"
+                                    propertyId={rental.id}
+                                    title={rental.title}
+                                    address={rental.address}
+                                    height="340px"
+                                />
+                            </div>
+
+                            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 space-y-3">
+                                <div className="flex items-start gap-3">
+                                    <div className="w-8 h-8 rounded-lg bg-indigo-100/70 text-[#312E81] flex items-center justify-center shrink-0 mt-0.5">
+                                        <MapPin size={16} />
+                                    </div>
+                                    <div className="space-y-1">
+                                        <span className="text-xs font-bold text-slate-950 block">Property Address</span>
+                                        <p className="text-xs text-slate-800 leading-relaxed font-medium">
+                                            {rental.address}
+                                            {rental.postal_code && <span className="font-bold text-slate-950"> - {rental.postal_code}</span>}
+                                        </p>
+                                        {rental.area_name && (
+                                            <p className="text-[11px] text-slate-700 font-medium">
+                                                Area: <span className="font-semibold text-slate-900">{rental.area_name}</span>
+                                                {rental.city_name && <span> • City: <span className="font-semibold text-slate-900">{rental.city_name}</span></span>}
+                                            </p>
+                                        )}
+                                    </div>
+                                </div>
+
+                                <div className="pt-2 flex flex-wrap gap-2">
+                                    <a
+                                        href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${rental.title}, ${rental.address}`)}`}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#312E81] hover:bg-[#1E1B4B] text-white text-xs font-bold shadow-xs transition-colors"
+                                    >
+                                        <MapPin size={13} />
+                                        Get Directions on Google Maps
+                                    </a>
                                 </div>
                             </div>
                         </div>
@@ -897,10 +1004,12 @@ export default function VacationRentalDetailClient({ rental }: VacationRentalDet
                             {/* CTA Action */}
                             <button
                                 onClick={handleOpenBookingModal}
-                                disabled={isCheckingAvailability}
-                                className="w-full h-12 rounded-sm bg-[#1F1E1B] hover:bg-[#34322D] text-[#EDE8DF] font-medium text-base shadow-xs active:scale-[0.98] transition-all cursor-pointer flex items-center justify-center gap-2 disabled:opacity-85 tracking-normal"
+                                disabled={isCheckingAvailability || rental.is_active === false}
+                                className="w-full h-12 rounded-sm bg-[#1F1E1B] hover:bg-[#34322D] text-[#EDE8DF] font-medium text-base shadow-xs active:scale-[0.98] transition-all cursor-pointer flex items-center justify-center gap-2 disabled:opacity-80 disabled:cursor-not-allowed tracking-normal"
                             >
-                                {isCheckingAvailability ? (
+                                {rental.is_active === false ? (
+                                    <span>Property Currently Unavailable</span>
+                                ) : isCheckingAvailability ? (
                                     <>
                                         <Loader2 size={16} className="animate-spin text-[#EDE8DF]" />
                                         <span>Checking Availability...</span>
@@ -983,14 +1092,6 @@ export default function VacationRentalDetailClient({ rental }: VacationRentalDet
                 pricingCalculation={pricingCalculation}
                 onOpenBookingModal={handleOpenBookingModal}
                 isCheckingAvailability={isCheckingAvailability}
-            />
-
-            {/* Whole-page availability checking loader */}
-            <FullPageAvailabilityLoader
-                isChecking={isCheckingAvailability}
-                onClose={() => setIsCheckingAvailability(false)}
-                title="Checking Rental Availability"
-                subtitle={`Verifying dates & calendar blocks for ${rental.title}...`}
             />
 
             {/* 7. FULL-SCREEN GALLERY LIGHTBOX - RECTANGULAR WITH LESS SOFT CORNERS & BIGGER SIZE */}

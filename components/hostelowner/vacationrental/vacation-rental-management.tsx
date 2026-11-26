@@ -12,7 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import RoomsUnitsTab from "@/components/hostelowner/hostel/hostelrooms/rooms-units/rooms-units-tab";
+import VacationRoomsUnitsTab from "./rooms-units/vacation-rooms-units-tab";
 import { CATEGORIES } from "./vacation-rental-types";
 import { useVacationRentalManagement } from "./vacation-rental-hooks";
 import VacationRentalFormHeader from "./vacation-rental-form-header";
@@ -71,25 +71,6 @@ export default function VacationRentalManagement({
     // ─── INVENTORY LIST VIEW ────────────────────────────────────────────────
     return (
         <div className="space-y-6">
-            {/* 1. HEADER */}
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3.5 bg-card border border-border/80 rounded-lg p-4 sm:p-4.5 shadow-2xs">
-                <div className="space-y-0.5">
-                    <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-sm text-[11px] font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                        <Palmtree size={12} /><span>Vacation Rental Portfolio</span>
-                    </div>
-                    <h1 className="text-lg sm:text-xl font-bold tracking-tight text-foreground">Vacation Rentals Inventory</h1>
-                    <p className="text-xs text-muted-foreground">Register and manage your private villas, holiday cottages, beach havens, and homestays.</p>
-                </div>
-                <div className="flex items-center gap-2 self-stretch sm:self-auto">
-                    <Button size="sm" onClick={() => v.refetch()} disabled={v.isRefetching} className="gap-1.5 text-xs font-semibold rounded-md bg-[#312E81] text-white hover:bg-[#1E1B4B] border border-[#312E81] shadow-2xs cursor-pointer transition-colors h-8 px-3">
-                        <RefreshCw size={12} className={v.isRefetching ? "animate-spin text-white" : "text-white"} /><span>Refresh</span>
-                    </Button>
-                    <Button size="sm" onClick={() => { v.resetForm(); v.setEditingRental(null); v.setIsCreating(true); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="bg-[#312E81] hover:bg-[#1E1B4B] text-white gap-1.5 text-xs font-semibold rounded-md shadow-2xs px-3.5 h-8 cursor-pointer border border-[#312E81] transition-colors">
-                        <Plus size={14} /><span>Add Vacation Rental</span>
-                    </Button>
-                </div>
-            </div>
-
             {/* Sub-tab Navigation */}
             {!hideSubTabs && (
                 <div className="flex items-center justify-between border-b border-border/80 pb-3">
@@ -109,9 +90,28 @@ export default function VacationRentalManagement({
             )}
 
             {activeTab === "rooms" ? (
-                <RoomsUnitsTab propertyType="vacation_rental" vacationRentals={v.rentals} initialSelectedPropertyId={v.selectedRentalForRooms} onRefresh={() => v.refetch()} isRefetching={v.isRefetching} />
+                <VacationRoomsUnitsTab vacationRentals={v.rentals} initialSelectedPropertyId={v.selectedRentalForRooms} onRefresh={() => v.refetch()} isRefetching={v.isRefetching} />
             ) : (
                 <>
+                    {/* 1. HEADER (Only shown on properties tab) */}
+                    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3.5 bg-card border border-border/80 rounded-lg p-4 sm:p-4.5 shadow-2xs">
+                        <div className="space-y-0.5">
+                            <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-sm text-[11px] font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                                <Palmtree size={12} /><span>Vacation Rental Portfolio</span>
+                            </div>
+                            <h1 className="text-lg sm:text-xl font-bold tracking-tight text-foreground">Vacation Rentals Inventory</h1>
+                            <p className="text-xs text-muted-foreground">Register and manage your private villas, holiday cottages, beach havens, and homestays.</p>
+                        </div>
+                        <div className="flex items-center gap-2 self-stretch sm:self-auto">
+                            <Button size="sm" onClick={() => v.refetch()} disabled={v.isRefetching} className="gap-1.5 text-xs font-semibold rounded-md bg-[#312E81] text-white hover:bg-[#1E1B4B] border border-[#312E81] shadow-2xs cursor-pointer transition-colors h-8 px-3">
+                                <RefreshCw size={12} className={v.isRefetching ? "animate-spin text-white" : "text-white"} /><span>Refresh</span>
+                            </Button>
+                            <Button size="sm" onClick={() => { v.resetForm(); v.setEditingRental(null); v.setIsCreating(true); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="bg-[#312E81] hover:bg-[#1E1B4B] text-white gap-1.5 text-xs font-semibold rounded-md shadow-2xs px-3.5 h-8 cursor-pointer border border-[#312E81] transition-colors">
+                                <Plus size={14} /><span>Add Vacation Rental</span>
+                            </Button>
+                        </div>
+                    </div>
+
                     {/* 2. KPI STATS CARDS */}
                     <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
                         <Card className="border border-border/70 rounded-md bg-card shadow-2xs">

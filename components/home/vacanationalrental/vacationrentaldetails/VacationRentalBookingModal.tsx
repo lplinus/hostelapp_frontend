@@ -269,6 +269,19 @@ export function VacationRentalBookingModal({
     handleConfirmBooking,
     isEmailVerified,
 }: VacationRentalBookingModalProps) {
+    const [holdRemainingSeconds, setHoldRemainingSeconds] = useState(480);
+
+    useEffect(() => {
+        if (!isOpen || confirmedBooking) {
+            setHoldRemainingSeconds(480);
+            return;
+        }
+        const timer = setInterval(() => {
+            setHoldRemainingSeconds((prev) => (prev > 0 ? prev - 1 : 0));
+        }, 1000);
+        return () => clearInterval(timer);
+    }, [isOpen, confirmedBooking]);
+
     useEffect(() => {
         if (isOpen) {
             const prevOverflow = document.body.style.overflow;
@@ -303,7 +316,8 @@ export function VacationRentalBookingModal({
                 modal={false}
             >
                 <DialogContent
-                    className="sm:max-w-xl max-w-[95vw] w-full max-h-[90vh] overflow-y-auto bg-[#E5DFD4] border border-[#D2CABC] shadow-2xl rounded-xl p-5 sm:p-6 no-scrollbar"
+                    className="sm:max-w-xl max-w-[95vw] w-full max-h-[92vh] sm:max-h-[90vh] flex flex-col bg-[#E5DFD4] border border-[#D2CABC] shadow-2xl rounded-2xl p-0 overflow-hidden gap-0"
+                    style={{ backgroundColor: "#E5DFD4" }}
                     onPointerDownOutside={(e) => {
                         e.preventDefault();
                     }}
@@ -312,7 +326,7 @@ export function VacationRentalBookingModal({
                     }}
                 >
                     {confirmedBooking ? (
-                        <div className="text-center py-6 space-y-4">
+                        <div className="text-center p-5 sm:p-6 overflow-y-auto max-h-[90vh] space-y-4">
                             <div className="w-16 h-16 rounded-full bg-[#DBD5C8] text-[#1F1E1B] flex items-center justify-center mx-auto shadow-xs border border-[#D2CABC]">
                                 <CheckCircle2 size={32} />
                             </div>
@@ -397,20 +411,65 @@ export function VacationRentalBookingModal({
                             </DialogFooter>
                         </div>
                     ) : (
-                        <>
-                            <DialogHeader className="pb-3 border-b border-[#D2CABC]/70">
-                                <DialogTitle className="text-lg font-bold text-[#1A1916] flex items-center gap-2">
-                                    <Palmtree size={19} className="text-[#1F1E1B]" />
-                                    Reserve {rental.title}
-                                </DialogTitle>
-                                <DialogDescription className="text-xs text-[#686259] font-medium mt-0.5">
-                                    {numberOfNights} night{numberOfNights === 1 ? "" : "s"} stay • ₹{pricingCalculation.grandTotal.toLocaleString("en-IN")} Total
-                                </DialogDescription>
-                            </DialogHeader>
+                        <div className="flex flex-col h-full max-h-[92vh] sm:max-h-[90vh] overflow-hidden">
+                            {/* Sticky Top Section: Property Details & 8-Minute Hold Timer */}
+                            <div className="shrink-0 bg-[#E5DFD4] border-b border-[#D2CABC] px-4 pt-4 pb-3 sm:px-6 sm:pt-5 sm:pb-3.5 pr-12 sm:pr-14 z-20">
+                                <DialogHeader className="text-left space-y-0">
+                                    <div className="flex items-center gap-2.5 sm:gap-3">
+                                        {rental.images?.find((img) => img.is_primary)?.image || rental.images?.[0]?.image || rental.og_image ? (
+                                            <div className="relative w-11 h-11 sm:w-12 sm:h-12 rounded-lg overflow-hidden shrink-0 border border-[#D2CABC] bg-[#DBD5C8]">
+                                                <img
+                                                    src={rental.images?.find((img) => img.is_primary)?.image || rental.images?.[0]?.image || rental.og_image}
+                                                    alt={rental.title}
+                                                    className="w-full h-full object-cover"
+                                                />
+                                            </div>
+                                        ) : (
+                                            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-lg bg-[#DBD5C8] border border-[#D2CABC] flex items-center justify-center shrink-0">
+                                                <Palmtree size={20} className="text-[#1F1E1B]" />
+                                            </div>
+                                        )}
+                                        <div className="min-w-0 flex-1">
+                                            <DialogTitle className="text-sm sm:text-base font-bold text-[#1A1916] leading-snug truncate">
+                                                Reserve {rental.title}
+                                            </DialogTitle>
+                                            <DialogDescription className="text-[11px] sm:text-xs text-[#686259] font-medium mt-0.5 flex items-center flex-wrap gap-x-1.5 gap-y-0.5">
+                                                <span>{numberOfNights} night{numberOfNights === 1 ? "" : "s"}</span>
+                                                <span>•</span>
+                                                <span className="font-semibold text-[#1A1916]">₹{pricingCalculation.grandTotal.toLocaleString("en-IN")} Total</span>
+                                                {rental.city_name ? (
+                                                    <>
+                                                        <span>•</span>
+                                                        <span className="truncate">{rental.city_name}</span>
+                                                    </>
+                                                ) : rental.category_display ? (
+                                                    <>
+                                                        <span>•</span>
+                                                        <span className="truncate">{rental.category_display}</span>
+                                                    </>
+                                                ) : null}
+                                            </DialogDescription>
+                                        </div>
+                                    </div>
+                                </DialogHeader>
 
-                            <div className="space-y-4 py-4 text-xs">
+                                {/* 8-minute Hold Window Alert */}
+                                <div className="mt-2.5 sm:mt-3 flex items-center justify-between px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-sm bg-emerald-50/95 border border-emerald-300/80 text-xs">
+                                    <div className="flex items-center gap-1.5 text-emerald-950 font-medium text-[11px] sm:text-xs">
+                                        <Clock size={13} className={holdRemainingSeconds === 0 ? "text-amber-700 shrink-0" : "text-emerald-700 shrink-0"} />
+                                        <span>{holdRemainingSeconds === 0 ? "Reservation hold expired:" : "Holding property for:"}</span>
+                                    </div>
+                                    <span className={`font-mono font-bold text-[11px] sm:text-xs px-2.5 py-0.5 rounded-sm ${holdRemainingSeconds === 0 ? "bg-amber-100 text-amber-800 border border-amber-300" : "bg-emerald-700 text-white shadow-xs"}`}>
+                                        {Math.floor(holdRemainingSeconds / 60).toString().padStart(2, "0")}:
+                                        {(holdRemainingSeconds % 60).toString().padStart(2, "0")} mins
+                                    </span>
+                                </div>
+                            </div>
+
+                            {/* Scrollable Form Content */}
+                            <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5 space-y-4 text-xs no-scrollbar">
                                 {/* Dates (Selected from details page) */}
-                                <div className="p-3.5 bg-[#DBD5C8]/45 rounded-lg border border-[#D2CABC] space-y-2.5">
+                                <div className="p-3 sm:p-3.5 bg-[#DBD5C8]/45 rounded-lg border border-[#D2CABC] space-y-2">
                                     <div className="flex items-center justify-between">
                                         <span className="text-[10px] font-bold text-[#686259] uppercase tracking-wider flex items-center gap-1.5">
                                             <Calendar size={13} className="text-[#1F1E1B]" />
@@ -420,16 +479,16 @@ export function VacationRentalBookingModal({
                                             {numberOfNights} {numberOfNights === 1 ? "Night" : "Nights"} Stay
                                         </span>
                                     </div>
-                                    <div className="grid grid-cols-2 gap-3 pt-0.5">
-                                        <div className="bg-[#EDE8DF] border border-[#D2CABC] rounded-md px-3.5 py-2.5">
+                                    <div className="grid grid-cols-2 gap-2.5 sm:gap-3 pt-0.5">
+                                        <div className="bg-[#EDE8DF] border border-[#D2CABC] rounded-md px-3 py-2 sm:px-3.5 sm:py-2.5">
                                             <span className="text-[10px] font-semibold text-[#686259] block uppercase tracking-wider">Check-In</span>
-                                            <span className="text-xs font-bold text-[#1A1916] block mt-0.5">
+                                            <span className="text-xs font-bold text-[#1A1916] block mt-0.5 truncate">
                                                 {checkInDate ? new Date(checkInDate).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" }) : checkInDate}
                                             </span>
                                         </div>
-                                        <div className="bg-[#EDE8DF] border border-[#D2CABC] rounded-md px-3.5 py-2.5">
+                                        <div className="bg-[#EDE8DF] border border-[#D2CABC] rounded-md px-3 py-2 sm:px-3.5 sm:py-2.5">
                                             <span className="text-[10px] font-semibold text-[#686259] block uppercase tracking-wider">Check-Out</span>
-                                            <span className="text-xs font-bold text-[#1A1916] block mt-0.5">
+                                            <span className="text-xs font-bold text-[#1A1916] block mt-0.5 truncate">
                                                 {checkOutDate ? new Date(checkOutDate).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" }) : checkOutDate}
                                             </span>
                                         </div>
@@ -446,7 +505,7 @@ export function VacationRentalBookingModal({
                                     />
                                 </div>
 
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-3.5">
                                     <div className="space-y-1.5">
                                         <div className="flex items-center justify-between">
                                             <label className="text-xs font-semibold text-[#1A1916]">Email Address</label>
@@ -483,7 +542,7 @@ export function VacationRentalBookingModal({
                                 </div>
 
                                 {/* Application-styled Timing Selectors */}
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-3.5">
                                     <AppTimeSelector
                                         label="Arrival Time"
                                         placeholder="Select arrival time"
@@ -514,7 +573,7 @@ export function VacationRentalBookingModal({
 
                                 <div className="space-y-2 pt-2 border-t border-[#D2CABC]/70">
                                     <label className="text-xs font-semibold text-[#1A1916] block">Payment Method</label>
-                                    <div className="grid grid-cols-2 gap-3">
+                                    <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
                                         <button
                                             type="button"
                                             onClick={() => setPaymentMethod("online")}
@@ -541,37 +600,37 @@ export function VacationRentalBookingModal({
                                         </button>
                                     </div>
                                 </div>
-                            </div>
 
-                            <DialogFooter className="gap-2.5 pt-3 border-t border-[#D2CABC]/70">
-                                <Button
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={onClose}
-                                    disabled={isSubmittingBooking}
-                                    className="h-10 px-4 text-xs font-semibold text-[#686259] hover:text-[#1A1916] border border-[#D2CABC] bg-[#EDE8DF] hover:bg-[#DBD5C8] rounded-md"
-                                >
-                                    Cancel
-                                </Button>
-                                <Button
-                                    size="sm"
-                                    onClick={handleConfirmBooking}
-                                    disabled={isSubmittingBooking}
-                                    className="h-10 px-5 bg-[#1F1E1B] hover:bg-[#2C2A26] text-[#EDE8DF] text-xs font-semibold tracking-wide gap-1.5 shadow-sm rounded-md"
-                                >
-                                    {isSubmittingBooking ? (
-                                        <>
-                                            <Loader2 size={13} className="animate-spin text-[#EDE8DF]" />
-                                            Processing...
-                                        </>
-                                    ) : (
-                                        paymentMethod === "online"
-                                            ? `Pay ₹${pricingCalculation.grandTotal.toLocaleString("en-IN")}`
-                                            : "Confirm & Reserve"
-                                    )}
-                                </Button>
-                            </DialogFooter>
-                        </>
+                                <DialogFooter className="flex-col-reverse sm:flex-row gap-2 sm:gap-2.5 pt-3 sm:pt-4 border-t border-[#D2CABC]/70">
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={onClose}
+                                        disabled={isSubmittingBooking}
+                                        className="w-full sm:w-auto h-10 px-4 text-xs font-semibold text-[#686259] hover:text-[#1A1916] border border-[#D2CABC] bg-[#EDE8DF] hover:bg-[#DBD5C8] rounded-md"
+                                    >
+                                        Cancel
+                                    </Button>
+                                    <Button
+                                        size="sm"
+                                        onClick={handleConfirmBooking}
+                                        disabled={isSubmittingBooking}
+                                        className="w-full sm:w-auto h-10 px-5 bg-[#1F1E1B] hover:bg-[#2C2A26] text-[#EDE8DF] text-xs font-semibold tracking-wide gap-1.5 shadow-sm rounded-md"
+                                    >
+                                        {isSubmittingBooking ? (
+                                            <>
+                                                <Loader2 size={13} className="animate-spin text-[#EDE8DF]" />
+                                                Processing...
+                                            </>
+                                        ) : (
+                                            paymentMethod === "online"
+                                                ? `Pay ₹${pricingCalculation.grandTotal.toLocaleString("en-IN")}`
+                                                : "Confirm & Reserve"
+                                        )}
+                                    </Button>
+                                </DialogFooter>
+                            </div>
+                        </div>
                     )}
                 </DialogContent>
             </Dialog>

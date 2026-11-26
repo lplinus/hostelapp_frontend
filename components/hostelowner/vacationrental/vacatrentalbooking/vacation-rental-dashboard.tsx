@@ -18,8 +18,12 @@ import { DashboardBookingDetailDialog } from "./dashboard-booking-detail-dialog"
 import { DashboardCancelModal } from "./dashboard-cancel-modal";
 import { DashboardDeclineModal } from "./dashboard-decline-modal";
 
-export default function VacationRentalDashboard() {
-    const d = useVacationDashboard();
+interface VacationRentalDashboardProps {
+    initialTab?: "properties" | "rooms" | "bookings";
+}
+
+export default function VacationRentalDashboard({ initialTab }: VacationRentalDashboardProps = {}) {
+    const d = useVacationDashboard(initialTab);
 
     return (
         <div className="space-y-6">

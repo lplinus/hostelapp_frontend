@@ -191,6 +191,8 @@ export default function RoomsContainer({ initialGroupedRooms }: RoomsContainerPr
                                     priceView={r.priceView}
                                     onToggleCollapse={r.toggleHostelCollapse}
                                     onEdit={r.handleEdit}
+                                    onToggleAvailability={r.toggleAvailability}
+                                    togglingRoomId={r.togglingRoomId}
                                     onDelete={(room) => {
                                         toast("Delete Variant?", {
                                             description: `Delete this ${room.sharing} (${room.room_category}) variant? All associated beds will be cleared.`,

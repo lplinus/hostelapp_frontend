@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Check, CheckCircle2, Loader2, Building2, Calendar } from "lucide-react";
+import { Check, CheckCircle2, Loader2, Building2, Calendar, Clock } from "lucide-react";
 import type { Hotel, HotelRoomType, HotelBooking } from "@/types/hotel.types";
 
 interface HotelBookingModalProps {
@@ -63,6 +63,19 @@ export function HotelBookingModal({
     handleConfirmBooking,
     isEmailVerified,
 }: HotelBookingModalProps) {
+    const [holdRemainingSeconds, setHoldRemainingSeconds] = useState(480);
+
+    useEffect(() => {
+        if (!isOpen || confirmedBooking) {
+            setHoldRemainingSeconds(480);
+            return;
+        }
+        const timer = setInterval(() => {
+            setHoldRemainingSeconds((prev) => (prev > 0 ? prev - 1 : 0));
+        }, 1000);
+        return () => clearInterval(timer);
+    }, [isOpen, confirmedBooking]);
+
     useEffect(() => {
         if (isOpen) {
             const prevOverflow = document.body.style.overflow;
@@ -130,11 +143,18 @@ export function HotelBookingModal({
                                     {confirmedBooking.booking_reference}
                                 </span>
                             </div>
-                            <div className="flex justify-between">
+                            <div className="flex justify-between items-center">
                                 <span className="text-[#686259]">Suite Type</span>
-                                <span className="font-semibold text-[#1A1916]">
-                                    {selectedRoom?.name || "Standard Suite"}
-                                </span>
+                                <div className="flex items-center gap-1.5">
+                                    <span className="font-semibold text-[#1A1916]">
+                                        {selectedRoom?.name || "Standard Suite"}
+                                    </span>
+                                    {selectedRoom?.room_number && (
+                                        <span className="text-[10px] px-1.5 py-0.5 font-bold rounded-[2px] bg-[#312E81] text-white font-mono uppercase">
+                                            Room {selectedRoom.room_number}
+                                        </span>
+                                    )}
+                                </div>
                             </div>
                             <div className="flex justify-between">
                                 <span className="text-[#686259]">Stay Duration</span>
@@ -186,6 +206,18 @@ export function HotelBookingModal({
                                 {selectedRoom?.name || "Selected Suite"} • {numberOfNights} night{numberOfNights > 1 ? "s" : ""} • {new Date(checkInDate).toLocaleDateString("en-US", { month: "short", day: "numeric" })} – {new Date(checkOutDate).toLocaleDateString("en-US", { month: "short", day: "numeric" })} • ₹{totalAmount.toLocaleString("en-IN")} Total
                             </DialogDescription>
                         </DialogHeader>
+
+                        {/* 8-minute Hold Window Alert */}
+                        <div className="flex items-center justify-between px-3.5 py-2 rounded-sm bg-emerald-50/95 border border-emerald-300/80 text-xs">
+                            <div className="flex items-center gap-1.5 text-emerald-950 font-medium">
+                                <Clock size={13} className={holdRemainingSeconds === 0 ? "text-amber-700" : "text-emerald-700"} />
+                                <span>{holdRemainingSeconds === 0 ? "Reservation hold expired:" : "Holding room for:"}</span>
+                            </div>
+                            <span className={`font-mono font-bold text-xs px-2.5 py-0.5 rounded-sm ${holdRemainingSeconds === 0 ? "bg-amber-100 text-amber-800 border border-amber-300" : "bg-emerald-700 text-white shadow-xs"}`}>
+                                {Math.floor(holdRemainingSeconds / 60).toString().padStart(2, "0")}:
+                                {(holdRemainingSeconds % 60).toString().padStart(2, "0")} mins
+                            </span>
+                        </div>
 
                         <div className="space-y-4 py-2 text-xs">
                             {/* Stay Dates (Frozen from Reserve bar selection) */}

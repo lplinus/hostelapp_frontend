@@ -241,10 +241,12 @@ export function VacationRentalMobileBookingBar({
                 <Button
                     type="button"
                     onClick={onOpenBookingModal}
-                    disabled={isCheckingAvailability}
-                    className="bg-[#1F1E1B] hover:bg-[#34322D] text-[#EDE8DF] font-medium text-sm h-12 px-5 rounded-sm shadow-md active:scale-95 transition-all shrink-0 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-85 tracking-normal"
+                    disabled={isCheckingAvailability || rental.is_active === false}
+                    className="bg-[#1F1E1B] hover:bg-[#34322D] text-[#EDE8DF] font-medium text-sm h-12 px-5 rounded-sm shadow-md active:scale-95 transition-all shrink-0 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-80 disabled:cursor-not-allowed tracking-normal"
                 >
-                    {isCheckingAvailability ? (
+                    {rental.is_active === false ? (
+                        <span>Unavailable</span>
+                    ) : isCheckingAvailability ? (
                         <>
                             <Loader2 size={15} className="animate-spin text-white" />
                             <span>Checking...</span>

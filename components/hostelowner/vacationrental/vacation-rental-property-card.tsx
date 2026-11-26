@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Image from "next/image";
 import type { VacationRental } from "@/types/vacationrental.types";
 import type { UseMutationResult } from "@tanstack/react-query";
@@ -11,6 +12,14 @@ import {
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import {
+    Dialog,
+    DialogContent,
+    DialogHeader,
+    DialogTitle,
+    DialogDescription,
+    DialogFooter,
+} from "@/components/ui/dialog";
 
 interface VacationRentalPropertyCardProps {
     rental: VacationRental;
@@ -25,6 +34,7 @@ export default function VacationRentalPropertyCard({
     rental, handleEditRental, setPhotoModalRental,
     setSelectedRentalForRooms, setActiveTab, deleteMutation,
 }: VacationRentalPropertyCardProps) {
+    const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
     const coverImg = rental.images && rental.images.length > 0 ? rental.images[0].image : rental.og_image;
     const coverUrl = toLocalMediaPath(coverImg);
 
@@ -116,12 +126,45 @@ export default function VacationRentalPropertyCard({
                         <Button size="icon" onClick={() => handleEditRental(rental)} className="w-8 h-8 bg-[#312E81] text-white hover:bg-[#1E1B4B] border border-[#312E81] shadow-2xs rounded-md cursor-pointer flex items-center justify-center transition-colors shrink-0" title="Edit Vacation Rental">
                             <Pencil size={12} className="text-white" />
                         </Button>
-                        <Button size="icon" onClick={() => { if (confirm(`Are you sure you want to remove "${rental.title}" from your portfolio?`)) { deleteMutation.mutate(rental.slug); } }} className="w-8 h-8 text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/30 hover:bg-rose-600 hover:text-white rounded-md border border-rose-200 dark:border-rose-900 cursor-pointer flex items-center justify-center transition-colors shrink-0" title="Delete Vacation Rental">
+                        <Button size="icon" onClick={() => setConfirmDeleteOpen(true)} className="w-8 h-8 text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/30 hover:bg-rose-600 hover:text-white rounded-md border border-rose-200 dark:border-rose-900 cursor-pointer flex items-center justify-center transition-colors shrink-0" title="Delete Vacation Rental">
                             <Trash2 size={12} />
                         </Button>
                     </div>
                 </div>
             </CardContent>
+
+            <Dialog open={confirmDeleteOpen} onOpenChange={setConfirmDeleteOpen}>
+                <DialogContent className="max-w-md p-5 rounded-xl border border-border bg-card shadow-lg">
+                    <DialogHeader className="space-y-1.5">
+                        <DialogTitle className="text-sm font-bold flex items-center gap-2 text-foreground">
+                            <span className="w-7 h-7 rounded-md bg-rose-500/10 border border-rose-500/25 flex items-center justify-center shrink-0">
+                                <Trash2 size={14} className="text-rose-600" />
+                            </span>
+                            <span>Delete Vacation Rental</span>
+                        </DialogTitle>
+                        <DialogDescription className="text-xs text-muted-foreground pl-9">
+                            Are you sure you want to remove &ldquo;{rental.title}&rdquo; from your portfolio?
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter className="pt-3 border-t border-border/60 gap-2">
+                        <Button type="button" variant="outline" size="sm" onClick={() => setConfirmDeleteOpen(false)} className="h-8 px-3.5 text-xs font-semibold rounded-sm cursor-pointer">
+                            Cancel
+                        </Button>
+                        <Button
+                            type="button"
+                            size="sm"
+                            disabled={deleteMutation.isPending}
+                            onClick={() => {
+                                deleteMutation.mutate(rental.slug);
+                                setConfirmDeleteOpen(false);
+                            }}
+                            className="h-8 px-3.5 text-xs font-semibold rounded-sm bg-rose-600 hover:bg-rose-700 text-white cursor-pointer"
+                        >
+                            Remove
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </Card>
     );
 }

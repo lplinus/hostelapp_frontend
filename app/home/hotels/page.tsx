@@ -15,12 +15,13 @@ export const metadata: Metadata = {
 };
 
 export default async function HotelsPage() {
+    const searchId = `s_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     let hotels: any[] = [];
     try {
-        hotels = await getHotels();
+        hotels = await getHotels({ search_id: searchId });
     } catch (err) {
         console.error("Failed to fetch hotels for listing:", err);
     }
 
-    return <HotelsLayout hotels={hotels} />;
+    return <HotelsLayout hotels={hotels} initialSearchId={searchId} />;
 }

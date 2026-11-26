@@ -1,4 +1,5 @@
 import { authApiClient } from "@/lib/api/auth-client";
+import type { GuestTripSummary } from "@/components/home/guestprofile/guest-profile-types";
 
 // ─── Raw API response types (snake_case from Django) ───────────────────────
 
@@ -79,6 +80,29 @@ export interface GuestBookingAPIResponse {
     created_at: string | null;
 }
 
+export interface GuestBookingCounts {
+    all: number;
+    hotel: number;
+    vacation_rental: number;
+    hostel?: number;
+    upcoming: number;
+    active: number;
+    completed: number;
+    cancelled?: number;
+}
+
+export interface GuestBookingsListResponse {
+    results: GuestBookingAPIResponse[];
+    counts: GuestBookingCounts;
+}
+
+export interface GuestBookingFilterParams {
+    status?: "all" | "upcoming" | "active" | "completed" | "cancelled";
+    property_type?: "all" | "hotel" | "vacation_rental" | "hostel";
+    booking_type?: "all" | "hotel" | "vacation_rental" | "hostel";
+    search?: string;
+}
+
 // ─── API calls ─────────────────────────────────────────────────────────────
 
 const GUEST_PROFILE_ENDPOINT = "/api/guestprofile/me/";
@@ -137,8 +161,96 @@ export const updateGuestDocument = async (
 };
 
 /**
- * Fetch all bookings for the logged-in guest (hostel + hotel + vacation rental).
+ * Fetch filtered bookings for the logged-in guest directly from the Django backend.
+ * Provides server-side filtered bookings together with aggregated counts.
  */
-export const getGuestBookings = async (): Promise<GuestBookingAPIResponse[]> => {
-    return authApiClient.get<GuestBookingAPIResponse[]>(GUEST_BOOKINGS_ENDPOINT);
+export const getGuestBookingsWithFilters = async (
+    params?: GuestBookingFilterParams
+): Promise<GuestBookingsListResponse> => {
+    const query = new URLSearchParams();
+    if (params?.status && params.status !== "all") {
+        query.set("status", params.status);
+    }
+    const propType = params?.property_type || params?.booking_type;
+    if (propType && propType !== "all") {
+        query.set("property_type", propType);
+    }
+    if (params?.search && params.search.trim()) {
+        query.set("search", params.search.trim());
+    }
+
+    const qs = query.toString();
+    const endpoint = qs ? `${GUEST_BOOKINGS_ENDPOINT}?${qs}` : GUEST_BOOKINGS_ENDPOINT;
+
+    const data = await authApiClient.get<any>(endpoint);
+    if (Array.isArray(data)) {
+        return {
+            results: data,
+            counts: {
+                all: data.length,
+                hotel: data.filter((b) => b.booking_type === "hotel").length,
+                vacation_rental: data.filter((b) => b.booking_type === "vacation_rental").length,
+                upcoming: data.filter((b) => b.status === "upcoming" || b.status === "confirmed").length,
+                active: data.filter((b) => b.status === "active" || b.status === "checked_in").length,
+                completed: data.filter((b) => b.status === "completed" || b.status === "checked_out").length,
+            },
+        };
+    }
+
+    return {
+        results: data.results || [],
+        counts: data.counts || {
+            all: (data.results || []).length,
+            hotel: 0,
+            vacation_rental: 0,
+            upcoming: 0,
+            active: 0,
+            completed: 0,
+        },
+    };
+};
+
+/**
+ * Convert backend snake_case booking response to frontend camelCase GuestTripSummary.
+ */
+export function mapApiBookingToFrontend(api: GuestBookingAPIResponse): GuestTripSummary {
+    const statusMap: Record<string, GuestTripSummary["status"]> = {
+        upcoming: "upcoming",
+        active: "active",
+        confirmed: "confirmed",
+        pending: "pending",
+        completed: "completed",
+        cancelled: "cancelled",
+        checked_in: "active",
+        checked_out: "completed",
+    };
+
+    return {
+        id: api.id,
+        bookingRef: api.booking_reference || api.id.slice(0, 8).toUpperCase(),
+        propertyName: api.property_name,
+        propertyType: api.booking_type,
+        propertyId: api.property_id || undefined,
+        propertySlug: api.property_slug || undefined,
+        roomTitle: api.room_title,
+        checkIn: api.check_in || "",
+        checkOut: api.check_out || "",
+        status: statusMap[api.status] || "pending",
+        totalAmount: parseFloat(api.total_price) || 0,
+        paymentStatus: api.payment_status,
+        hasReviewed: api.has_reviewed || false,
+        reviewRating: api.review_rating ?? null,
+        reviewComment: api.review_comment ?? null,
+    };
+}
+
+/**
+ * Fetch all bookings for the logged-in guest (hostel + hotel + vacation rental).
+ * Retained for backwards compatibility across older callers.
+ */
+export const getGuestBookings = async (
+    params?: GuestBookingFilterParams
+): Promise<GuestBookingAPIResponse[]> => {
+    const res = await getGuestBookingsWithFilters(params);
+    return res.results;
 };

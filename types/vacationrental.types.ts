@@ -149,6 +149,7 @@ export interface VacationRental {
     caretaker_number?: string;
     wifi_name?: string;
     wifi_password?: string;
+    amenities?: number[];
     amenities_list?: Array<{ id: number; name: string; icon?: string }>;
     rating_avg: string;
     rating_count: number;

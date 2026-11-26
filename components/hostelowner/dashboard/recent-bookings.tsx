@@ -48,7 +48,7 @@ export default function RecentBookings() {
         <div className="bg-[#E5DFD4] dark:bg-slate-900 p-3 sm:p-4 md:p-4.5 rounded-md shadow-xs border border-[#D2CABC] dark:border-slate-800 flex flex-col h-full">
             <div className="flex justify-between items-center mb-2.5 sm:mb-3">
                 <h3 className="font-bold text-sm sm:text-base text-[#1A1916] dark:text-slate-100">Recent Bookings</h3>
-                <Link href="/hotel?tab=bookings" className="text-xs font-bold text-[#1F1E1B] dark:text-slate-200 hover:underline transition-colors">
+                <Link href="/hotelbooking" className="text-xs font-bold text-[#1F1E1B] dark:text-slate-200 hover:underline transition-colors">
                     View All
                 </Link>
             </div>

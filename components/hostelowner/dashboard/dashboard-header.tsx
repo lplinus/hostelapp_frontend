@@ -44,16 +44,16 @@ export default function DashboardHeader() {
 
     const displayName = isMounted ? (user?.first_name || user?.username || "Owner") : "Owner";
 
-    // Only visible in the dashboard tab
-    if (!isUserDashboardTab && !isVendorDashboardTab) {
+    // Desktop top dashboard bar removed as requested; mobile keeps navigation toggle
+    if (isUserDashboardTab || !isVendorDashboardTab) {
         return (
-            <div className="md:hidden flex items-center mb-1">
+            <div className="md:hidden flex items-center mb-2">
                 <button
                     onClick={() => window.dispatchEvent(new Event("toggle-sidebar"))}
-                    className="p-1.5 rounded-md text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors"
+                    className="p-1.5 rounded-md text-[#686259] hover:text-[#1A1916] hover:bg-[#E2DCD1] transition-colors"
                     aria-label="Toggle Navigation"
                 >
-                    <Menu size={20} />
+                    <Menu size={18} />
                 </button>
             </div>
         );

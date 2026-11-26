@@ -41,6 +41,11 @@ import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { authApiClient } from "@/lib/api/auth-client";
 import type { GuestTripSummary } from "../../guest-profile-types";
+import {
+    getGuestBookingsWithFilters,
+    mapApiBookingToFrontend,
+    type GuestBookingCounts,
+} from "@/services/guestservices/guestprofile.service";
 
 interface GuestBookingsListProps {
     bookings: GuestTripSummary[];
@@ -81,18 +86,62 @@ export default function GuestBookingsList({ bookings: initialBookings }: GuestBo
         room: 5,
     });
 
+    const [isLoading, setIsLoading] = useState(false);
+    const [counts, setCounts] = useState<GuestBookingCounts>({
+        all: initialBookings.length,
+        hotel: initialBookings.filter((b) => b.propertyType === "hotel").length,
+        vacation_rental: initialBookings.filter((b) => b.propertyType === "vacation_rental").length,
+        hostel: 0,
+        upcoming: initialBookings.filter((b) => b.status === "upcoming" || b.status === "confirmed").length,
+        active: initialBookings.filter((b) => b.status === "active").length,
+        completed: initialBookings.filter((b) => b.status === "completed").length,
+    });
+    const isFirstRender = React.useRef(true);
+
+    const fetchFilteredBookings = React.useCallback(
+        async (currentStatus: string, currentType: string) => {
+            setIsLoading(true);
+            try {
+                const res = await getGuestBookingsWithFilters({
+                    status: currentStatus as any,
+                    property_type: currentType as any,
+                });
+                setBookings(res.results.map(mapApiBookingToFrontend));
+                if (res.counts) {
+                    setCounts(res.counts);
+                }
+            } catch (err) {
+                console.error("Failed to load filtered bookings:", err);
+                toast.error("Could not load bookings from server.");
+            } finally {
+                setIsLoading(false);
+            }
+        },
+        []
+    );
+
     // Synchronize if prop changes
     React.useEffect(() => {
         setBookings(initialBookings);
+        setCounts((prev) => ({
+            ...prev,
+            all: initialBookings.length,
+            hotel: initialBookings.filter((b) => b.propertyType === "hotel").length,
+            vacation_rental: initialBookings.filter((b) => b.propertyType === "vacation_rental").length,
+        }));
     }, [initialBookings]);
 
-    const filteredBookings = bookings.filter((b) => {
-        if (filter === "upcoming" && b.status !== "upcoming" && b.status !== "confirmed") return false;
-        if (filter === "active" && b.status !== "active") return false;
-        if (filter === "completed" && b.status !== "completed") return false;
-        if (typeFilter !== "all" && b.propertyType !== typeFilter) return false;
-        return true;
-    });
+    // Fetch from backend whenever filters change
+    React.useEffect(() => {
+        if (isFirstRender.current) {
+            isFirstRender.current = false;
+            return;
+        }
+        fetchFilteredBookings(filter, typeFilter);
+    }, [filter, typeFilter, fetchFilteredBookings]);
+
+    // Results are filtered directly on the backend!
+    const filteredBookings = bookings;
 
     const formatDisplayDate = (dateStr?: string) => {
         if (!dateStr) return "-";
@@ -234,6 +283,8 @@ export default function GuestBookingsList({ bookings: initialBookings }: GuestBo
                     comment: reviewComment.trim(),
                 });
             } else {
+                /*
+                // Hostel review submission commented out - focusing on Hotels and Vacation Rentals
                 calculatedAverage = parseFloat(
                     ((hostelRatings.food + hostelRatings.room) / 2).toFixed(1)
                 );
@@ -244,6 +295,9 @@ export default function GuestBookingsList({ bookings: initialBookings }: GuestBo
                     room_rating: hostelRatings.room,
                     comment: reviewComment.trim(),
                 });
+                */
+                toast.error("Reviews are only supported for Hotels and Vacation Rentals.");
+                return;
             }
 
             // Update local state
@@ -266,10 +320,6 @@ export default function GuestBookingsList({ bookings: initialBookings }: GuestBo
         }
     };
 
-    const hostelCount = bookings.filter((b) => b.propertyType === "hostel").length;
-    const hotelCount = bookings.filter((b) => b.propertyType === "hotel").length;
-    const vrCount = bookings.filter((b) => b.propertyType === "vacation_rental").length;
-
     return (
         <div className="bg-card border border-border/80 rounded-lg p-5 sm:p-6 shadow-2xs space-y-4">
             {/* Header & Filter Controls */}
@@ -277,9 +327,14 @@ export default function GuestBookingsList({ bookings: initialBookings }: GuestBo
                 <div className="flex items-center gap-2">
                     <CalendarDays className="w-4 h-4 text-primary" />
                     <div>
-                        <h2 className="text-sm font-semibold text-foreground tracking-tight">
-                            My Stays & Bookings
-                        </h2>
+                        <div className="flex items-center gap-2">
+                            <h2 className="text-sm font-semibold text-foreground tracking-tight">
+                                My Stays & Bookings
+                            </h2>
+                            {isLoading && (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin text-muted-foreground" />
+                            )}
+                        </div>
                         <p className="text-xs text-muted-foreground mt-0.5">
                             Organized record of all hotel reservations and vacation rental bookings.
                         </p>
@@ -298,19 +353,8 @@ export default function GuestBookingsList({ bookings: initialBookings }: GuestBo
                                     : "text-muted-foreground hover:text-foreground"
                             }`}
                         >
-                            All ({bookings.length})
+                            All ({counts.all})
                         </button>
-                        {/* <button
-                            type="button"
-                            onClick={() => setTypeFilter("hostel")}
-                            className={`px-2.5 py-1 rounded text-[11px] font-medium transition-colors ${
-                                typeFilter === "hostel"
-                                    ? "bg-background text-foreground shadow-2xs font-semibold"
-                                    : "text-muted-foreground hover:text-foreground"
-                            }`}
-                        >
-                            Hostels ({hostelCount})
-                        </button> */}
                         <button
                             type="button"
                             onClick={() => setTypeFilter("hotel")}
@@ -320,7 +364,7 @@ export default function GuestBookingsList({ bookings: initialBookings }: GuestBo
                                     : "text-muted-foreground hover:text-foreground"
                             }`}
                         >
-                            Hotels ({hotelCount})
+                            Hotels ({counts.hotel})
                         </button>
                         <button
                             type="button"
@@ -331,7 +375,7 @@ export default function GuestBookingsList({ bookings: initialBookings }: GuestBo
                                     : "text-muted-foreground hover:text-foreground"
                             }`}
                         >
-                            Rentals ({vrCount})
+                            Rentals ({counts.vacation_rental})
                         </button>
                     </div>
 
@@ -357,12 +401,12 @@ export default function GuestBookingsList({ bookings: initialBookings }: GuestBo
 
             {filteredBookings.length === 0 ? (
                 <div className="py-12 text-center text-xs text-muted-foreground bg-muted/10 rounded-md border border-dashed border-border/70">
-                    No bookings found matching the selected filter.
+                    {isLoading ? "Loading bookings..." : "No bookings found matching the selected filter."}
                 </div>
             ) : (
                 <>
                     {/* Desktop Table View */}
-                    <div className="hidden md:block overflow-x-auto rounded-md border border-border/70 bg-card/40">
+                    <div className={`hidden md:block overflow-x-auto rounded-md border border-border/70 bg-card/40 transition-opacity duration-150 ${isLoading ? "opacity-60" : ""}`}>
                         <Table>
                             <TableHeader>
                                 <TableRow className="bg-muted/40 hover:bg-muted/40 border-b border-border/70">
@@ -486,7 +530,7 @@ export default function GuestBookingsList({ bookings: initialBookings }: GuestBo
                     </div>
 
                     {/* Mobile Cards View (Responsive like Owner Dashboard) */}
-                    <div className="md:hidden space-y-2.5">
+                    <div className={`md:hidden space-y-2.5 transition-opacity duration-150 ${isLoading ? "opacity-60" : ""}`}>
                         {filteredBookings.map((b) => (
                             <div
                                 key={b.id}

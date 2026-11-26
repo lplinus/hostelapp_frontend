@@ -10,7 +10,7 @@ import type { HostelDetail } from "@/types/hostel.types";
 import { OtpVerificationModal } from "@/components/hostelowner/OtpVerificationModal";
 import { useAuth } from "@/hooks/useAuth";
 import { format, addDays, differenceInDays, addMonths, parseISO } from "date-fns";
-import { Activity, ArrowLeft } from "lucide-react";
+import { Activity, ArrowLeft, Clock } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { BookingDetailsStep } from "./steps/BookingDetailsStep";
@@ -164,6 +164,16 @@ export default function BookingContainer({
     }, [selectedRoom, nights, form.stay_duration, form.booking_type, form.adults]);
 
     const [bookingStatus, setBookingStatus] = useState<"pending" | "confirmed">("pending");
+    const [holdRemainingSeconds, setHoldRemainingSeconds] = useState(480); // 8 minutes hold
+
+    // 8-minute reservation countdown timer
+    useEffect(() => {
+        if (step === "confirmation" || bookingStatus === "confirmed") return;
+        const timer = setInterval(() => {
+            setHoldRemainingSeconds((prev) => (prev > 0 ? prev - 1 : 0));
+        }, 1000);
+        return () => clearInterval(timer);
+    }, [step, bookingStatus]);
     // const bookingFee = 59;
     const bookingFee = 0;
     const finalTotalPrice = useMemo(() => totalPrice > 0 ? totalPrice + bookingFee : 0, [totalPrice]);
@@ -734,6 +744,19 @@ export default function BookingContainer({
                     }}
                 />
             </div>
+
+            {step !== "confirmation" && bookingStatus !== "confirmed" && (
+                <div className="mb-6 px-4 py-2.5 rounded-lg bg-[#DBD5C8]/75 border border-[#D2CABC] flex items-center justify-between text-xs text-[#1A1916]">
+                    <div className="flex items-center gap-2 font-medium">
+                        <Clock size={15} className={holdRemainingSeconds === 0 ? "text-amber-700 shrink-0" : "text-[#686259] shrink-0"} />
+                        <span>{holdRemainingSeconds === 0 ? "Reservation hold expired:" : "We\u2019re holding your bed for you:"}</span>
+                    </div>
+                    <span className={`font-bold font-mono text-xs sm:text-sm px-2.5 py-0.5 rounded border ${holdRemainingSeconds === 0 ? "bg-amber-100 text-amber-800 border-amber-300" : "bg-[#EDE8DF] text-[#1F1E1B] border-[#D2CABC]"}`}>
+                        {Math.floor(holdRemainingSeconds / 60).toString().padStart(2, "0")}:
+                        {(holdRemainingSeconds % 60).toString().padStart(2, "0")} mins
+                    </span>
+                </div>
+            )}
 
             <div className="grid lg:grid-cols-[380px_1fr] gap-8 items-start">
                 {/* Left Column: Summary Sticky Card (Desktop Only - on mobile it lives in the sticky bottom bar drawer) */}

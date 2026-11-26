@@ -104,6 +104,7 @@ export interface HotelRoomType {
     id: number;
     hotel: string;
     name: string;
+    room_number?: string;
     category?: string;
     room_category?: string;
     category_display?: string;
@@ -140,6 +141,7 @@ export interface HotelRoomType {
 export interface HotelRoomTypeInput {
     hotel: string;
     name: string;
+    room_number?: string;
     room_category: string;
     bed_type: string;
     base_price_per_night: string | number;

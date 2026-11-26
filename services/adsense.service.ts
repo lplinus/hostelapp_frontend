@@ -45,6 +45,15 @@ export const deleteCampaign = async (
 };
 
 /**
+ * Soft delete / archive multiple campaigns at once.
+ */
+export const bulkDeleteCampaigns = async (
+    campaignIds: Array<number | string>
+): Promise<{ message: string; deleted_count: number }> => {
+    return authApiClient.post("/api/adsense/campaigns/bulk-delete/", { ids: campaignIds });
+};
+
+/**
  * Fetch the logged-in owner's Hotels and Vacation Rentals to populate the property selector.
  */
 export const getOwnerPropertiesForAd = async (): Promise<OwnerPropertyOption[]> => {
@@ -63,6 +72,7 @@ export const getActiveSponsoredAds = async (params?: {
     location?: string;
     search?: string;
     limit?: number;
+    search_id?: string;
 }): Promise<AdCampaignItem[]> => {
     return apiClient.get<AdCampaignItem[]>("/api/adsense/active-sponsored/", { params });
 };

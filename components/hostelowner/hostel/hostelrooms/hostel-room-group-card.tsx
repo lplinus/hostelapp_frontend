@@ -16,6 +16,8 @@ interface HostelRoomGroupCardProps {
     onToggleCollapse: (hostelId: number) => void;
     onEdit: (room: GroupedRoom, hostelId: number) => void;
     onDelete: (room: GroupedRoom) => void;
+    onToggleAvailability?: (room: GroupedRoom) => void;
+    togglingRoomId?: number | null;
 }
 
 export default function HostelRoomGroupCard({
@@ -25,6 +27,8 @@ export default function HostelRoomGroupCard({
     onToggleCollapse,
     onEdit,
     onDelete,
+    onToggleAvailability,
+    togglingRoomId,
 }: HostelRoomGroupCardProps) {
     const totalVariants = hostel.categories.reduce((acc, cat) => acc + (cat.rooms?.length || 0), 0);
 
@@ -106,6 +110,8 @@ export default function HostelRoomGroupCard({
                                         hostelId={hostel.hostel_id}
                                         onEdit={onEdit}
                                         onDelete={onDelete}
+                                        onToggleAvailability={onToggleAvailability}
+                                        togglingRoomId={togglingRoomId}
                                     />
                                 </AccordionContent>
                             </AccordionItem>

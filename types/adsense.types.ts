@@ -17,6 +17,7 @@ export interface AdCampaignItem {
     target_property_price?: number;
     target_property_rating?: number;
     property_image_url?: string | null;
+    property_images?: string[];
     banner_image?: string | null;
     banner_image_url?: string | null;
     destination_url?: string | null;

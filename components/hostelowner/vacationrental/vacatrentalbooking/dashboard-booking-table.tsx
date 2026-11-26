@@ -62,14 +62,14 @@ export function DashboardBookingTable({
                             <button
                                 key={opt.key}
                                 onClick={() => setSelectedStatus(opt.key)}
-                                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 shrink-0 ${isSelected
+                                className={`px-3 py-1.5 rounded-sm text-xs font-medium transition-all flex items-center gap-1.5 shrink-0 ${isSelected
                                     ? "bg-primary text-primary-foreground shadow-xs font-semibold"
                                     : "bg-muted/50 hover:bg-muted text-muted-foreground hover:text-foreground"
                                     }`}
                             >
                                 <span>{opt.label}</span>
                                 <span
-                                    className={`px-1.5 py-0.2 rounded-full text-[10px] ${isSelected
+                                    className={`px-1.5 py-0.2 rounded-sm text-[10px] ${isSelected
                                         ? "bg-primary-foreground/20 text-primary-foreground"
                                         : "bg-muted text-muted-foreground"
                                         }`}
@@ -234,7 +234,7 @@ export function DashboardBookingTable({
                                         </TableCell>
                                         <TableCell>
                                             <span
-                                                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium border ${statusMeta.textClass}`}
+                                                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-sm text-[11px] font-medium border ${statusMeta.textClass}`}
                                             >
                                                 <span className={`w-1.5 h-1.5 rounded-full ${statusMeta.dotClass}`} />
                                                 {statusMeta.label}

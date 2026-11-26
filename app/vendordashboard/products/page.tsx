@@ -1,12 +1,20 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Plus, Loader2, Package } from 'lucide-react';
+import { Plus, Loader2, Package, Trash2 } from 'lucide-react';
 import { vendorService } from '@/services/marketplaceservices/vendor.service';
 import { Product, Category } from '@/types/marketplace.types';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import {
+    Dialog,
+    DialogContent,
+    DialogHeader,
+    DialogTitle,
+    DialogDescription,
+    DialogFooter,
+} from '@/components/ui/dialog';
 
 import ProductCard from '@/components/vendordashboard/products/ProductCard';
 import ProductModal from '@/components/vendordashboard/products/ProductModal';
@@ -21,6 +29,8 @@ export default function ProductsPage() {
 
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+    const [deleteProductId, setDeleteProductId] = useState<number | null>(null);
+    const [isDeleting, setIsDeleting] = useState(false);
     const [formData, setFormData] = useState({
         name: '',
         description: '',
@@ -142,16 +152,23 @@ export default function ProductsPage() {
         }
     };
 
-    const handleDelete = async (id: number) => {
-        if (!confirm('Are you sure you want to delete this product?')) return;
+    const handleDelete = (id: number) => {
+        setDeleteProductId(id);
+    };
 
+    const confirmDeleteProduct = async () => {
+        if (deleteProductId === null) return;
+        setIsDeleting(true);
         try {
-            await vendorService.deleteProduct(id);
+            await vendorService.deleteProduct(deleteProductId);
             toast.success('Product deleted successfully.');
-            setProducts(products.filter(p => p.id !== id));
+            setProducts(products.filter(p => p.id !== deleteProductId));
+            setDeleteProductId(null);
         } catch (error) {
             console.error('Deletion error:', error);
             toast.error('Failed to delete product.');
+        } finally {
+            setIsDeleting(false);
         }
     };
 
@@ -232,6 +249,31 @@ export default function ProductsPage() {
                 setSelectedImage={setSelectedImage}
                 isSubmitting={isSubmitting}
             />
+
+            <Dialog open={deleteProductId !== null} onOpenChange={(open) => { if (!open) setDeleteProductId(null); }}>
+                <DialogContent className="max-w-md p-5 rounded-xl border border-border bg-card shadow-lg">
+                    <DialogHeader className="space-y-1.5">
+                        <DialogTitle className="text-sm font-bold flex items-center gap-2 text-foreground">
+                            <span className="w-7 h-7 rounded-md bg-rose-500/10 border border-rose-500/25 flex items-center justify-center shrink-0">
+                                <Trash2 size={14} className="text-rose-600" />
+                            </span>
+                            <span>Delete Product</span>
+                        </DialogTitle>
+                        <DialogDescription className="text-xs text-muted-foreground pl-9">
+                            Are you sure you want to delete this product?
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter className="pt-3 border-t border-border/60 gap-2">
+                        <Button type="button" variant="outline" size="sm" disabled={isDeleting} onClick={() => setDeleteProductId(null)} className="h-8 px-3.5 text-xs font-semibold rounded-sm cursor-pointer">
+                            Cancel
+                        </Button>
+                        <Button type="button" size="sm" disabled={isDeleting} onClick={confirmDeleteProduct} className="h-8 px-3.5 text-xs font-semibold rounded-sm bg-rose-600 hover:bg-rose-700 text-white cursor-pointer gap-1.5">
+                            {isDeleting && <Loader2 size={12} className="animate-spin" />}
+                            <span>Delete Product</span>
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </div>
     );
 }

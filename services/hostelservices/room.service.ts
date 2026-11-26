@@ -12,6 +12,7 @@ export interface RoomType {
     price_per_day?: string | number;
     total_beds?: number;
     available_beds?: number;
+    is_available?: boolean;
     show_this_price?: boolean;
     features?: string;
     features_list?: string[];

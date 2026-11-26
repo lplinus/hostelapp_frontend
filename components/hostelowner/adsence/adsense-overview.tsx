@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
     Sparkles,
@@ -62,6 +62,7 @@ import {
     createAdCampaign,
     toggleCampaignStatus,
     deleteCampaign,
+    bulkDeleteCampaigns,
     getOwnerPropertiesForAd,
     getAdPlans,
 } from "@/services/adsense.service";
@@ -80,15 +81,22 @@ export default function AdSenseOverview() {
     const [isHotelsDropdownOpen, setIsHotelsDropdownOpen] = useState(true);
     const [isRentalsDropdownOpen, setIsRentalsDropdownOpen] = useState(true);
 
-    // Modal States for Live View simulation
+    // Modal States for Live View simulation & Archive Confirmation
     const [previewItem, setPreviewItem] = useState<AdCampaignItem | null>(null);
+    const [selectedCampaignIds, setSelectedCampaignIds] = useState<Array<number | string>>([]);
+    const [confirmArchiveTarget, setConfirmArchiveTarget] = useState<
+        | { mode: "single"; campaign: AdCampaignItem }
+        | { mode: "bulk"; ids: Array<number | string> }
+        | null
+    >(null);
 
     // Form State for new campaign
-    const [selectedPropertyKey, setSelectedPropertyKey] = useState<string>("");
+    const [selectedPropertyKeys, setSelectedPropertyKeys] = useState<string[]>([]);
     const [campaignName, setCampaignName] = useState("");
     const [selectedAdType, setSelectedAdType] = useState<"sponsored_listing" | "display_banner">("sponsored_listing");
     const [selectedPlacement, setSelectedPlacement] = useState<"search_feed_top" | "listing_sidebar" | "city_header">("search_feed_top");
     const [selectedPackageId, setSelectedPackageId] = useState("pkg-15");
+    const [isLaunching, setIsLaunching] = useState(false);
 
     // 1. Fetch real campaigns from backend
     const { data: serverData, isLoading: isCampaignsLoading } = useQuery({
@@ -131,9 +139,34 @@ export default function AdSenseOverview() {
         return c.status.toLowerCase() === statusFilter.toLowerCase();
     });
 
-    // Currently selected property for the creation flow
-    const effectiveSelectedPropertyId = selectedPropertyKey || propertiesList[0]?.id;
-    const selectedProperty = propertiesList.find((p) => p.id === effectiveSelectedPropertyId) || propertiesList[0];
+    // Multi-property selection: allow selecting multiple hotels & vacation rentals
+    const effectiveSelectedKeys = useMemo(() => {
+        if (selectedPropertyKeys.length > 0) return selectedPropertyKeys;
+        return propertiesList[0] ? [propertiesList[0].id] : [];
+    }, [selectedPropertyKeys, propertiesList]);
+
+    const selectedProperties = useMemo(() => {
+        return propertiesList.filter((p) => effectiveSelectedKeys.includes(p.id));
+    }, [propertiesList, effectiveSelectedKeys]);
+
+    const selectedProperty = selectedProperties[0] || propertiesList[0];
+    const propertyCount = Math.max(selectedProperties.length, 1);
+
+    const togglePropertyKey = (id: string) => {
+        setSelectedPropertyKeys((prev) => {
+            const current = prev.length > 0 ? prev : (propertiesList[0] ? [propertiesList[0].id] : []);
+            if (current.includes(id)) {
+                if (current.length <= 1) {
+                    toast.info("Keep at least one property selected for your campaign.");
+                    return current;
+                }
+                return current.filter((k) => k !== id);
+            } else {
+                return [...current, id];
+            }
+        });
+    };
+
     const selectedPkg =
         packagesList.find((p) => p.plan_code === selectedPackageId) ||
         packagesList.find((p) => p.is_popular) ||
@@ -149,6 +182,10 @@ export default function AdSenseOverview() {
             is_active: true,
             order: 2,
         };
+
+    // Plan rate scales proportionally with number of properties selected
+    const basePlanPrice = Number(selectedPkg?.price || 699);
+    const totalPlanRate = basePlanPrice * propertyCount;
 
     // Calculated dates for display
     const startDateFormatted = new Intl.DateTimeFormat("en-IN", {
@@ -180,8 +217,10 @@ export default function AdSenseOverview() {
 
     const deleteMutation = useMutation({
         mutationFn: (id: number | string) => deleteCampaign(id),
-        onSuccess: () => {
+        onSuccess: (_res, deletedId) => {
             toast.success("Campaign archived successfully.");
+            setSelectedCampaignIds((prev) => prev.filter((id) => id !== deletedId));
+            setConfirmArchiveTarget(null);
             queryClient.invalidateQueries({ queryKey: ["ownerCampaigns"] });
         },
         onError: (err: any) => {
@@ -189,6 +228,40 @@ export default function AdSenseOverview() {
             toast.error(msg);
         },
     });
+
+    const bulkDeleteMutation = useMutation({
+        mutationFn: (ids: Array<number | string>) => bulkDeleteCampaigns(ids),
+        onSuccess: (res) => {
+            toast.success(res.message || "Selected campaigns archived successfully.");
+            setSelectedCampaignIds([]);
+            setConfirmArchiveTarget(null);
+            queryClient.invalidateQueries({ queryKey: ["ownerCampaigns"] });
+        },
+        onError: (err: any) => {
+            const msg = err?.response?.data?.error || err?.response?.data?.message || err?.message || "Failed to archive selected campaigns.";
+            toast.error(msg);
+        },
+    });
+
+    const toggleCampaignSelection = (id: number | string) => {
+        setSelectedCampaignIds((prev) =>
+            prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+        );
+    };
+
+    const allFilteredSelected =
+        filteredCampaigns.length > 0 &&
+        filteredCampaigns.every((c) => selectedCampaignIds.includes(c.id));
+
+    const toggleSelectAllFiltered = () => {
+        if (allFilteredSelected) {
+            const filteredIdSet = new Set(filteredCampaigns.map((c) => c.id));
+            setSelectedCampaignIds((prev) => prev.filter((id) => !filteredIdSet.has(id)));
+        } else {
+            const merged = new Set([...selectedCampaignIds, ...filteredCampaigns.map((c) => c.id)]);
+            setSelectedCampaignIds(Array.from(merged));
+        }
+    };
 
     const createMutation = useMutation({
         mutationFn: (payload: any) => createAdCampaign(payload),
@@ -211,34 +284,59 @@ export default function AdSenseOverview() {
         },
     });
 
-    const handleLaunchCampaign = () => {
-        if (!selectedProperty) {
-            toast.error("Please select a Hotel or Vacation Rental to launch your campaign.");
+    const handleLaunchCampaign = async () => {
+        if (!selectedProperties.length) {
+            toast.error("Please select at least one Hotel or Vacation Rental to launch your campaign.");
             return;
         }
 
-        const payload: any = {
-            campaign_name: campaignName.trim() || `${selectedProperty.title} - ${selectedPkg.duration_display} Boost`,
-            ad_type: selectedAdType,
-            placement: selectedPlacement,
-            property_type: selectedProperty.property_type,
-            duration_days: selectedPkg.duration_days,
-            budget: selectedPkg.price,
-        };
+        setIsLaunching(true);
+        try {
+            for (const prop of selectedProperties) {
+                const payload: any = {
+                    campaign_name: campaignName.trim()
+                        ? `${campaignName.trim()} (${prop.title})`
+                        : `${prop.title} - ${selectedPkg.duration_display} Boost`,
+                    ad_type: selectedAdType,
+                    placement: selectedPlacement,
+                    property_type: prop.property_type,
+                    duration_days: selectedPkg.duration_days,
+                    budget: selectedPkg.price,
+                };
 
-        if (selectedProperty.property_type === "hotel") {
-            payload.hotel = selectedProperty.id;
-        } else {
-            payload.vacation_rental = selectedProperty.id;
+                if (prop.property_type === "hotel") {
+                    payload.hotel = prop.id;
+                } else {
+                    payload.vacation_rental = prop.id;
+                }
+
+                await createAdCampaign(payload);
+            }
+
+            toast.success(`Successfully launched ad campaigns for ${selectedProperties.length} ${selectedProperties.length === 1 ? 'property' : 'properties'}! Total: ₹${totalPlanRate.toLocaleString("en-IN")}`);
+            queryClient.invalidateQueries({ queryKey: ["ownerCampaigns"] });
+            setViewMode("dashboard");
+            setCreateStep(1);
+            setCampaignName("");
+            setSelectedPropertyKeys([]);
+        } catch (err: any) {
+            const errorData = err?.response?.data;
+            const msg =
+                errorData?.hotel?.[0] ||
+                errorData?.vacation_rental?.[0] ||
+                errorData?.detail ||
+                err?.message ||
+                "Failed to create campaigns.";
+            toast.error(msg);
+        } finally {
+            setIsLaunching(false);
         }
-
-        createMutation.mutate(payload);
     };
 
     const startCreationFlow = (packageId?: string) => {
         if (packageId) setSelectedPackageId(packageId);
-        if (propertiesList.length > 0 && !selectedPropertyKey) {
-            setSelectedPropertyKey(propertiesList[0].id);
+        if (propertiesList.length > 0 && selectedPropertyKeys.length === 0) {
+            setSelectedPropertyKeys([propertiesList[0].id]);
         }
         setCreateStep(1);
         setViewMode("create");
@@ -431,8 +529,8 @@ export default function AdSenseOverview() {
                                                 </span>
                                             </label>
                                             <Select
-                                                value={effectiveSelectedPropertyId || ""}
-                                                onValueChange={(val) => setSelectedPropertyKey(val)}
+                                                value={effectiveSelectedKeys[0] || ""}
+                                                onValueChange={(val) => togglePropertyKey(val)}
                                             >
                                                 <SelectTrigger className="w-full h-10 px-3 text-xs rounded-sm border-border dark:border-slate-800 bg-muted/20 dark:bg-slate-950 text-foreground dark:text-slate-100 cursor-pointer shadow-2xs">
                                                     <SelectValue placeholder="Choose a Hotel or Vacation Rental" />
@@ -531,14 +629,14 @@ export default function AdSenseOverview() {
                                                     {hotelsList.length > 0 ? (
                                                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 pt-2">
                                                             {hotelsList.map((p) => {
-                                                                const isSelected = p.id === effectiveSelectedPropertyId;
+                                                                const isSelected = effectiveSelectedKeys.includes(p.id);
                                                                 return (
                                                                     <div
                                                                         key={p.id}
-                                                                        onClick={() => setSelectedPropertyKey(p.id)}
+                                                                        onClick={() => togglePropertyKey(p.id)}
                                                                         className={`p-3 rounded-md border text-left cursor-pointer transition-all flex gap-3 relative ${
                                                                             isSelected
-                                                                                ? "border-primary bg-primary/5 dark:border-indigo-500 dark:bg-indigo-950/30 ring-1 ring-primary dark:ring-indigo-500"
+                                                                                ? "border-primary bg-primary/5 dark:border-indigo-500 dark:bg-indigo-950/30 ring-2 ring-primary dark:ring-indigo-500 shadow-xs"
                                                                                 : "border-border dark:border-slate-800 bg-card dark:bg-slate-900/60 hover:bg-muted/30 dark:hover:bg-slate-800/40"
                                                                         }`}
                                                                     >
@@ -630,14 +728,14 @@ export default function AdSenseOverview() {
                                                     {rentalsList.length > 0 ? (
                                                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 pt-2">
                                                             {rentalsList.map((p) => {
-                                                                const isSelected = p.id === effectiveSelectedPropertyId;
+                                                                const isSelected = effectiveSelectedKeys.includes(p.id);
                                                                 return (
                                                                     <div
                                                                         key={p.id}
-                                                                        onClick={() => setSelectedPropertyKey(p.id)}
+                                                                        onClick={() => togglePropertyKey(p.id)}
                                                                         className={`p-3 rounded-md border text-left cursor-pointer transition-all flex gap-3 relative ${
                                                                             isSelected
-                                                                                ? "border-emerald-500 bg-emerald-500/5 dark:border-emerald-500 dark:bg-emerald-950/30 ring-1 ring-emerald-500"
+                                                                                ? "border-emerald-500 bg-emerald-500/5 dark:border-emerald-500 dark:bg-emerald-950/30 ring-2 ring-emerald-500 shadow-xs"
                                                                                 : "border-border dark:border-slate-800 bg-card dark:bg-slate-900/60 hover:bg-muted/30 dark:hover:bg-slate-800/40"
                                                                         }`}
                                                                     >
@@ -740,11 +838,24 @@ export default function AdSenseOverview() {
                                     </CardContent>
                                 </Card>
 
-                                <div className="flex items-center justify-end gap-2">
+                                <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-4 rounded-md border border-border bg-card dark:bg-slate-900/90 shadow-xs">
+                                    <div className="flex items-center gap-3">
+                                        <span className="w-8 h-8 rounded-full bg-primary/10 text-primary dark:bg-indigo-950/60 dark:text-indigo-400 flex items-center justify-center text-sm font-black shrink-0">
+                                            {propertyCount}
+                                        </span>
+                                        <div>
+                                            <p className="text-xs font-bold text-foreground">
+                                                {propertyCount} {propertyCount === 1 ? "Property" : "Properties"} Selected for Campaign
+                                            </p>
+                                            <p className="text-[11px] text-muted-foreground">
+                                                Plan rate: ₹{basePlanPrice} × {propertyCount} = <span className="font-bold text-primary dark:text-indigo-400">₹{totalPlanRate.toLocaleString("en-IN")}</span>
+                                            </p>
+                                        </div>
+                                    </div>
                                     <Button
                                         type="button"
                                         onClick={() => setCreateStep(2)}
-                                        className="h-10 px-6 text-sm font-semibold rounded-sm bg-primary hover:bg-primary/90 text-primary-foreground dark:bg-indigo-600 dark:hover:bg-indigo-500 cursor-pointer gap-2 shadow-xs transition-all"
+                                        className="w-full sm:w-auto h-10 px-6 text-xs font-bold rounded-sm bg-primary hover:bg-primary/90 text-primary-foreground dark:bg-indigo-600 dark:hover:bg-indigo-500 cursor-pointer gap-2 shadow-xs transition-all"
                                     >
                                         <span>Next: Placement & Duration</span>
                                         <ArrowRight size={14} />
@@ -861,9 +972,16 @@ export default function AdSenseOverview() {
                                                             <div className="space-y-1">
                                                                 <p className="text-xs font-bold text-foreground dark:text-slate-100">{pkg.name}</p>
                                                                 <div className="flex items-baseline gap-1">
-                                                                    <span className="text-2xl font-black text-foreground dark:text-slate-100">₹{pkg.price}</span>
+                                                                    <span className="text-2xl font-black text-foreground dark:text-slate-100">
+                                                                        ₹{(Number(pkg.price) * propertyCount).toLocaleString("en-IN")}
+                                                                    </span>
                                                                     <span className="text-xs text-muted-foreground dark:text-slate-400 font-medium">/ {pkg.duration_display}</span>
                                                                 </div>
+                                                                {propertyCount > 1 && (
+                                                                    <p className="text-[10px] text-primary dark:text-indigo-400 font-semibold">
+                                                                        ₹{pkg.price} × {propertyCount} properties
+                                                                    </p>
+                                                                )}
                                                                 <p className="text-[11px] text-muted-foreground dark:text-slate-400 pt-1">{pkg.description}</p>
                                                             </div>
                                                         </div>
@@ -1027,23 +1145,40 @@ export default function AdSenseOverview() {
                                                 </CardDescription>
                                             </CardHeader>
                                             <CardContent className="p-5 space-y-4">
-                                                {/* Target Property */}
-                                                {selectedProperty && (
-                                                    <div className="flex items-center gap-3 p-3 rounded-sm bg-muted/20 border border-border">
-                                                        <div className="w-12 h-12 rounded-sm bg-muted overflow-hidden shrink-0">
-                                                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                                                            <img
-                                                                src={selectedProperty.image_url || "https://images.unsplash.com/photo-1580587771525-78b9dba3b914?auto=format&fit=crop&w=300&q=80"}
-                                                                alt={selectedProperty.title}
-                                                                className="w-full h-full object-cover"
-                                                            />
+                                                {/* Target Properties */}
+                                                {selectedProperties.length > 0 && (
+                                                    <div className="space-y-2">
+                                                        <div className="flex items-center justify-between text-xs">
+                                                            <span className="font-semibold text-foreground">
+                                                                Promoted Properties ({propertyCount})
+                                                            </span>
+                                                            <span className="text-[10px] text-muted-foreground">
+                                                                {selectedProperties.filter((p) => p.property_type === "hotel").length} Hotels • {selectedProperties.filter((p) => p.property_type === "vacation_rental").length} Rentals
+                                                            </span>
                                                         </div>
-                                                        <div className="min-w-0 flex-1">
-                                                            <h5 className="text-xs font-bold text-foreground truncate">{selectedProperty.title}</h5>
-                                                            <p className="text-[10px] text-muted-foreground flex items-center gap-1">
-                                                                <MapPin size={10} />
-                                                                {selectedProperty.city_name} • {selectedProperty.property_type === "hotel" ? "Hotel" : "Rental"}
-                                                            </p>
+                                                        <div className="max-h-48 overflow-y-auto space-y-2 pr-1">
+                                                            {selectedProperties.map((prop) => (
+                                                                <div key={prop.id} className="flex items-center gap-2.5 p-2 rounded-sm bg-muted/20 border border-border">
+                                                                    <div className="w-10 h-10 rounded-sm bg-muted overflow-hidden shrink-0">
+                                                                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                                                                        <img
+                                                                            src={prop.image_url || "https://images.unsplash.com/photo-1580587771525-78b9dba3b914?auto=format&fit=crop&w=300&q=80"}
+                                                                            alt={prop.title}
+                                                                            className="w-full h-full object-cover"
+                                                                        />
+                                                                    </div>
+                                                                    <div className="min-w-0 flex-1">
+                                                                        <h5 className="text-xs font-bold text-foreground truncate">{prop.title}</h5>
+                                                                        <p className="text-[10px] text-muted-foreground flex items-center gap-1">
+                                                                            <MapPin size={10} />
+                                                                            {prop.city_name} • {prop.property_type === "hotel" ? "Hotel" : "Rental"}
+                                                                        </p>
+                                                                    </div>
+                                                                    <span className="text-[10px] font-semibold text-primary dark:text-indigo-400 bg-primary/10 px-1.5 py-0.5 rounded-xs shrink-0">
+                                                                        +₹{selectedPkg.price}
+                                                                    </span>
+                                                                </div>
+                                                            ))}
                                                         </div>
                                                     </div>
                                                 )}
@@ -1076,7 +1211,11 @@ export default function AdSenseOverview() {
                                                 <div className="space-y-1.5 text-xs">
                                                     <div className="flex justify-between text-muted-foreground">
                                                         <span>Package Rate:</span>
-                                                        <span className="font-medium text-foreground">₹{selectedPkg.price}</span>
+                                                        <span className="font-medium text-foreground">₹{selectedPkg.price} / property</span>
+                                                    </div>
+                                                    <div className="flex justify-between text-muted-foreground">
+                                                        <span>Properties Included:</span>
+                                                        <span className="font-semibold text-foreground">{propertyCount} properties</span>
                                                     </div>
                                                     <div className="flex justify-between text-muted-foreground">
                                                         <span>Platform Fee:</span>
@@ -1088,25 +1227,25 @@ export default function AdSenseOverview() {
                                                     </div>
                                                     <div className="pt-2 border-t border-border flex justify-between items-baseline">
                                                         <span className="text-xs font-bold text-foreground">Total Payable via Razorpay:</span>
-                                                        <span className="text-xl font-black text-primary dark:text-indigo-400">₹{selectedPkg.price}</span>
+                                                        <span className="text-xl font-black text-primary dark:text-indigo-400">₹{totalPlanRate.toLocaleString("en-IN")}</span>
                                                     </div>
                                                 </div>
 
                                                 <Button
                                                     type="button"
-                                                    disabled={createMutation.isPending}
+                                                    disabled={isLaunching || createMutation.isPending}
                                                     onClick={handleLaunchCampaign}
                                                     className="w-full h-10 text-xs font-bold rounded-sm bg-primary hover:bg-primary/90 text-primary-foreground dark:bg-indigo-600 dark:hover:bg-indigo-500 cursor-pointer shadow-sm gap-2"
                                                 >
-                                                    {createMutation.isPending ? (
+                                                    {isLaunching ? (
                                                         <>
                                                             <Loader2 size={14} className="animate-spin" />
-                                                            <span>Processing Razorpay Checkout...</span>
+                                                            <span>Launching {propertyCount} Campaigns...</span>
                                                         </>
                                                     ) : (
                                                         <>
                                                             <ShieldCheck size={14} />
-                                                            <span>Complete Payment of ₹{selectedPkg.price} &amp; Launch</span>
+                                                            <span>Complete Payment of ₹{totalPlanRate.toLocaleString("en-IN")} &amp; Launch ({propertyCount} {propertyCount === 1 ? 'Campaign' : 'Campaigns'})</span>
                                                         </>
                                                     )}
                                                 </Button>
@@ -1381,23 +1520,51 @@ export default function AdSenseOverview() {
             {/* 4. Tab 2: Campaigns Table / Grid */}
             {selectedTab === "campaigns" && (
                 <div className="space-y-4">
-                    {/* Filters Toolbar */}
+                    {/* Filters & Bulk Selection Toolbar */}
                     <div className="flex flex-wrap items-center justify-between gap-3">
-                        <div className="flex items-center gap-1.5">
-                            {(["All", "Active", "Paused", "Completed"] as const).map((tab) => (
-                                <button
-                                    key={tab}
+                        <div className="flex flex-wrap items-center gap-2">
+                            {filteredCampaigns.length > 0 && (
+                                <label className="inline-flex items-center gap-2 px-2.5 py-1 text-xs font-medium rounded-sm border border-border bg-card/60 hover:bg-muted/40 cursor-pointer select-none">
+                                    <input
+                                        type="checkbox"
+                                        checked={allFilteredSelected}
+                                        onChange={toggleSelectAllFiltered}
+                                        className="h-3.5 w-3.5 rounded-xs accent-primary cursor-pointer"
+                                    />
+                                    <span>{allFilteredSelected ? "Deselect All" : "Select All"}</span>
+                                </label>
+                            )}
+
+                            <div className="flex items-center gap-1.5">
+                                {(["All", "Active", "Paused", "Completed"] as const).map((tab) => (
+                                    <button
+                                        key={tab}
+                                        type="button"
+                                        onClick={() => setStatusFilter(tab)}
+                                        className={`px-2.5 py-1 text-xs font-medium rounded-sm border cursor-pointer transition-all ${
+                                            statusFilter === tab
+                                                ? "border-primary bg-primary/10 text-primary dark:border-indigo-500 dark:text-indigo-400 font-semibold"
+                                                : "border-border text-muted-foreground hover:bg-muted/40"
+                                        }`}
+                                    >
+                                        {tab}
+                                    </button>
+                                ))}
+                            </div>
+
+                            {selectedCampaignIds.length > 0 && (
+                                <Button
                                     type="button"
-                                    onClick={() => setStatusFilter(tab)}
-                                    className={`px-2.5 py-1 text-xs font-medium rounded-sm border cursor-pointer transition-all ${
-                                        statusFilter === tab
-                                            ? "border-primary bg-primary/10 text-primary dark:border-indigo-500 dark:text-indigo-400 font-semibold"
-                                            : "border-border text-muted-foreground hover:bg-muted/40"
-                                    }`}
+                                    size="sm"
+                                    variant="outline"
+                                    disabled={bulkDeleteMutation.isPending}
+                                    onClick={() => setConfirmArchiveTarget({ mode: "bulk", ids: selectedCampaignIds })}
+                                    className="h-7 px-2.5 text-xs font-semibold rounded-sm border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive cursor-pointer gap-1.5"
                                 >
-                                    {tab}
-                                </button>
-                            ))}
+                                    <Trash2 size={12} />
+                                    <span>Archive Selected ({selectedCampaignIds.length})</span>
+                                </Button>
+                            )}
                         </div>
 
                         <span className="text-xs text-muted-foreground">
@@ -1434,14 +1601,33 @@ export default function AdSenseOverview() {
                         </Card>
                     ) : (
                         <div className="grid grid-cols-1 gap-3">
-                            {filteredCampaigns.map((camp) => (
+                            {filteredCampaigns.map((camp, index) => {
+                                const isSelected = selectedCampaignIds.includes(camp.id);
+                                return (
                                 <Card
                                     key={camp.id}
-                                    className="rounded-md border border-border dark:border-slate-800 bg-card dark:bg-slate-900/90 hover:border-slate-400 dark:hover:border-slate-700 transition-all shadow-xs overflow-hidden"
+                                    className={`rounded-md border transition-all shadow-xs overflow-hidden bg-card dark:bg-slate-900/90 ${
+                                        isSelected
+                                            ? "border-primary/60 ring-1 ring-primary/20 dark:border-indigo-500/60"
+                                            : "border-border dark:border-slate-800 hover:border-slate-400 dark:hover:border-slate-700"
+                                    }`}
                                 >
                                     <div className="p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
-                                        {/* Property Info */}
+                                        {/* Left Selectable + S.No + Property Info */}
                                         <div className="flex items-start gap-3.5 min-w-0">
+                                            <div className="flex items-center gap-2.5 pt-1 shrink-0">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={isSelected}
+                                                    onChange={() => toggleCampaignSelection(camp.id)}
+                                                    aria-label={`Select campaign ${index + 1}: ${camp.target_property_title}`}
+                                                    className="h-4 w-4 rounded-xs accent-primary cursor-pointer"
+                                                />
+                                                <span className="inline-flex items-center justify-center min-w-[24px] h-6 px-1.5 rounded-xs bg-muted/80 border border-border text-[11px] font-bold text-foreground tabular-nums">
+                                                    {index + 1}
+                                                </span>
+                                            </div>
+
                                             <div className="w-16 h-16 rounded-sm bg-muted overflow-hidden shrink-0 relative">
                                                 {/* eslint-disable-next-line @next/next/no-img-element */}
                                                 <img
@@ -1560,11 +1746,7 @@ export default function AdSenseOverview() {
                                                     variant="ghost"
                                                     size="sm"
                                                     disabled={deleteMutation.isPending}
-                                                    onClick={() => {
-                                                        if (confirm("Are you sure you want to archive this ad campaign?")) {
-                                                            deleteMutation.mutate(camp.id);
-                                                        }
-                                                    }}
+                                                    onClick={() => setConfirmArchiveTarget({ mode: "single", campaign: camp })}
                                                     className="h-8 px-2.5 text-xs rounded-sm hover:bg-destructive/10 text-muted-foreground hover:text-destructive cursor-pointer"
                                                     title="Archive Campaign"
                                                 >
@@ -1574,7 +1756,8 @@ export default function AdSenseOverview() {
                                         </div>
                                     </div>
                                 </Card>
-                            ))}
+                                );
+                            })}
                         </div>
                     )}
                 </div>
@@ -1861,6 +2044,65 @@ export default function AdSenseOverview() {
                             className="h-8 px-4 text-xs font-semibold rounded-sm border-border cursor-pointer w-full sm:w-auto"
                         >
                             Close Preview
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            {/* In-App Archive Confirmation Dialog (Single & Bulk) */}
+            <Dialog open={!!confirmArchiveTarget} onOpenChange={(open) => { if (!open) setConfirmArchiveTarget(null); }}>
+                <DialogContent className="max-w-md p-5 rounded-xl border border-border bg-card shadow-lg">
+                    <DialogHeader className="space-y-1.5">
+                        <DialogTitle className="text-sm font-bold flex items-center gap-2 text-foreground">
+                            <span className="w-7 h-7 rounded-md bg-destructive/10 border border-destructive/25 flex items-center justify-center shrink-0">
+                                <Trash2 size={14} className="text-destructive" />
+                            </span>
+                            <span>
+                                {confirmArchiveTarget?.mode === "bulk"
+                                    ? `Archive ${confirmArchiveTarget.ids.length} Selected Campaigns`
+                                    : "Archive Ad Campaign"}
+                            </span>
+                        </DialogTitle>
+                        <DialogDescription className="text-xs text-muted-foreground pl-9">
+                            {confirmArchiveTarget?.mode === "bulk"
+                                ? `Are you sure you want to archive all ${confirmArchiveTarget.ids.length} selected ad campaigns? They will stop serving immediately.`
+                                : `Are you sure you want to archive "${confirmArchiveTarget?.campaign.target_property_title || "this ad campaign"}"? It will stop serving immediately.`}
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    <DialogFooter className="pt-3 border-t border-border/60 gap-2">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={deleteMutation.isPending || bulkDeleteMutation.isPending}
+                            onClick={() => setConfirmArchiveTarget(null)}
+                            className="h-8 px-3.5 text-xs font-semibold rounded-sm cursor-pointer"
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            type="button"
+                            size="sm"
+                            disabled={deleteMutation.isPending || bulkDeleteMutation.isPending}
+                            onClick={() => {
+                                if (!confirmArchiveTarget) return;
+                                if (confirmArchiveTarget.mode === "bulk") {
+                                    bulkDeleteMutation.mutate(confirmArchiveTarget.ids);
+                                } else {
+                                    deleteMutation.mutate(confirmArchiveTarget.campaign.id);
+                                }
+                            }}
+                            className="h-8 px-3.5 text-xs font-semibold rounded-sm bg-destructive hover:bg-destructive/90 text-white cursor-pointer gap-1.5"
+                        >
+                            {(deleteMutation.isPending || bulkDeleteMutation.isPending) && (
+                                <Loader2 size={12} className="animate-spin" />
+                            )}
+                            <span>
+                                {confirmArchiveTarget?.mode === "bulk"
+                                    ? `Archive ${confirmArchiveTarget.ids.length} Campaigns`
+                                    : "Archive Campaign"}
+                            </span>
                         </Button>
                     </DialogFooter>
                 </DialogContent>

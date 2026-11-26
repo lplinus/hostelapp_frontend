@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import Link from "next/link";
 import VacationRentalCard from "./vacation-rental-card";
 import type { VacationRental } from "@/types/vacationrental.types";
 import {
@@ -9,16 +10,11 @@ import {
     SlidersHorizontal,
     SearchX,
     Sparkles,
-    Loader2
+    Loader2,
+    MapPin,
+    ChevronDown
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from "@/components/ui/select";
 
 interface VacationRentalGridProps {
     readonly rentals: readonly VacationRental[];
@@ -47,23 +43,47 @@ export default function VacationRentalGrid({
 
     const showLoader = isFiltering || isSortLoading;
 
-    // Sorting logic
+    // Sorting logic - Distributes sponsored listings throughout the feed (not rigidly pinned to top four)
     const sortedRentals = useMemo(() => {
-        return [...rentals].sort((a, b) => {
-            if (sortBy === "price_asc") {
-                return parseFloat(a.price_per_night || "0") - parseFloat(b.price_per_night || "0");
-            }
-            if (sortBy === "price_desc") {
-                return parseFloat(b.price_per_night || "0") - parseFloat(a.price_per_night || "0");
-            }
-            if (sortBy === "rating") {
-                return parseFloat(b.rating_avg || "0") - parseFloat(a.rating_avg || "0");
-            }
-            // Default: featured first, then rating
+        const list = [...rentals];
+
+        if (sortBy === "price_asc") {
+            return list.sort((a, b) => parseFloat(a.price_per_night || "0") - parseFloat(b.price_per_night || "0"));
+        }
+        if (sortBy === "price_desc") {
+            return list.sort((a, b) => parseFloat(b.price_per_night || "0") - parseFloat(a.price_per_night || "0"));
+        }
+        if (sortBy === "rating") {
+            return list.sort((a, b) => parseFloat(b.rating_avg || "0") - parseFloat(a.rating_avg || "0"));
+        }
+
+        // Default: distribute sponsored stays throughout the feed
+        const sponsored = list.filter((r) => Boolean(r.is_sponsored));
+        const organic = list.filter((r) => !r.is_sponsored);
+
+        organic.sort((a, b) => {
             if (a.is_featured && !b.is_featured) return -1;
             if (!a.is_featured && b.is_featured) return 1;
             return parseFloat(b.rating_avg || "0") - parseFloat(a.rating_avg || "0");
         });
+
+        if (!sponsored.length) return organic;
+
+        const result: typeof rentals[number][] = [];
+        let sIdx = 0;
+        let oIdx = 0;
+        const step = 3;
+
+        while (oIdx < organic.length || sIdx < sponsored.length) {
+            if (sIdx < sponsored.length && (result.length % step === 1 || oIdx >= organic.length)) {
+                result.push(sponsored[sIdx++]);
+            } else if (oIdx < organic.length) {
+                result.push(organic[oIdx++]);
+            } else if (sIdx < sponsored.length) {
+                result.push(sponsored[sIdx++]);
+            }
+        }
+        return result;
     }, [rentals, sortBy]);
 
     const totalPages = Math.ceil(sortedRentals.length / itemsPerPage);
@@ -102,6 +122,15 @@ export default function VacationRentalGrid({
                 </div>
 
                 <div className="flex items-center gap-2 ml-auto">
+                    {/* Maps Button (Left side of Featured Stays sort) */}
+                    <Link
+                        href="/localmaps"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 hover:border-slate-300 transition-all cursor-pointer group shadow-2xs"
+                    >
+                        <MapPin size={13} className="text-[#312E81] group-hover:scale-110 transition-transform" />
+                        <span>Maps</span>
+                    </Link>
+
                     {/* Mobile Filter Button */}
                     {onOpenMobileFilter && (
                         <button
@@ -116,17 +145,19 @@ export default function VacationRentalGrid({
                     {/* Sort Dropdown */}
                     <div className="flex items-center gap-1.5">
                         <ArrowUpDown size={13} className="text-slate-400 hidden sm:inline" />
-                        <Select value={sortBy} onValueChange={handleSortChange}>
-                            <SelectTrigger className="w-[170px] h-8 text-xs font-semibold bg-white border-slate-200">
-                                <SelectValue placeholder="Sort by" />
-                            </SelectTrigger>
-                            <SelectContent className="text-xs">
-                                <SelectItem value="featured">Featured Stays</SelectItem>
-                                <SelectItem value="rating">Top Rated</SelectItem>
-                                <SelectItem value="price_asc">Price: Low to High</SelectItem>
-                                <SelectItem value="price_desc">Price: High to Low</SelectItem>
-                            </SelectContent>
-                        </Select>
+                        <div className="relative">
+                            <select
+                                value={sortBy}
+                                onChange={(e) => handleSortChange(e.target.value)}
+                                className="text-xs font-semibold text-slate-800 bg-white border border-slate-200 rounded-xl px-3 py-1.5 pr-8 shadow-xs focus:outline-none focus:ring-1 focus:ring-[#312E81] appearance-none cursor-pointer h-8"
+                            >
+                                <option value="featured">Featured Stays</option>
+                                <option value="rating">Top Rated</option>
+                                <option value="price_asc">Price: Low to High</option>
+                                <option value="price_desc">Price: High to Low</option>
+                            </select>
+                            <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        </div>
                     </div>
                 </div>
             </div>

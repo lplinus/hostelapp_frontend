@@ -28,6 +28,7 @@ import {
 
 interface VacationRentalsLayoutProps {
     readonly rentals: readonly VacationRental[];
+    readonly initialSearchId?: string;
 }
 
 const INITIAL_FILTERS: VacationRentalFilterState = {
@@ -51,9 +52,11 @@ const CATEGORY_TABS = [
     { key: "cottage", label: "Cottages", icon: Home },
 ];
 
-export default function VacationRentalsLayout({ rentals }: VacationRentalsLayoutProps) {
-    const [filters, setFilters] = useState<VacationRentalFilterState>(INITIAL_FILTERS);
-    const [searchInput, setSearchInput] = useState(filters.searchQuery);
+export default function VacationRentalsLayout({ rentals, initialSearchId }: VacationRentalsLayoutProps) {
+    const searchIdRef = useRef<string>(initialSearchId || `s_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`);
+    const [appliedFilters, setAppliedFilters] = useState<VacationRentalFilterState>(INITIAL_FILTERS);
+    const [stagedFilters, setStagedFilters] = useState<VacationRentalFilterState>(INITIAL_FILTERS);
+    const [searchInput, setSearchInput] = useState(appliedFilters.searchQuery);
     const [backendRentals, setBackendRentals] = useState<VacationRental[] | null>(null);
     const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
     const [activeTab, setActiveTab] = useState<string>("all");
@@ -69,32 +72,34 @@ export default function VacationRentalsLayout({ rentals }: VacationRentalsLayout
         setIsFiltering(true);
         const timer = setTimeout(async () => {
             try {
-                const params: Record<string, string | number | boolean | undefined> = {};
-                if (filters.searchQuery.trim()) {
-                    params.search = filters.searchQuery.trim();
+                const params: Record<string, string | number | boolean | undefined> = {
+                    search_id: searchIdRef.current,
+                };
+                if (appliedFilters.searchQuery.trim()) {
+                    params.search = appliedFilters.searchQuery.trim();
                 }
                 const activeCategory = activeTab !== "all" ? activeTab : "";
-                const selectedCats = filters.categories.length > 0 ? filters.categories.join(",") : activeCategory;
+                const selectedCats = appliedFilters.categories.length > 0 ? appliedFilters.categories.join(",") : activeCategory;
                 if (selectedCats) {
                     params.category = selectedCats;
                 }
-                if (filters.maxPrice < 35000) {
-                    params.max_price = filters.maxPrice;
+                if (appliedFilters.maxPrice < 35000) {
+                    params.max_price = appliedFilters.maxPrice;
                 }
-                if (filters.minBedrooms > 0) {
-                    params.min_bedrooms = filters.minBedrooms;
+                if (appliedFilters.minBedrooms > 0) {
+                    params.min_bedrooms = appliedFilters.minBedrooms;
                 }
-                if (filters.instantBookOnly) {
+                if (appliedFilters.instantBookOnly) {
                     params.instant_book = true;
                 }
-                if (filters.petsAllowedOnly) {
+                if (appliedFilters.petsAllowedOnly) {
                     params.allows_pets = true;
                 }
-                if (filters.superhostOnly) {
+                if (appliedFilters.superhostOnly) {
                     params.is_superhost = true;
                 }
-                if (filters.selectedAmenities.length > 0) {
-                    params.amenities = filters.selectedAmenities.join(",");
+                if (appliedFilters.selectedAmenities.length > 0) {
+                    params.amenities = appliedFilters.selectedAmenities.join(",");
                 }
 
                 const res = await getVacationRentals(params);
@@ -109,160 +114,51 @@ export default function VacationRentalsLayout({ rentals }: VacationRentalsLayout
         }, 300);
 
         return () => clearTimeout(timer);
-    }, [filters, activeTab]);
+    }, [appliedFilters, activeTab]);
 
-    // Dynamic Filter Engine (operates on backend results or initial rentals fallback)
-    const baseRentals = backendRentals ?? rentals;
-    const filteredRentals = useMemo(() => {
-        return baseRentals.filter((rental) => {
-            // 1. Search Query
-            if (!backendRentals && filters.searchQuery.trim()) {
-                const stopWords = new Set(["vacation", "rentals", "rental", "in", "near", "at", "for", "with", "best", "top", "stay", "stays"]);
-                const tokens = filters.searchQuery
-                    .toLowerCase()
-                    .replace(/[^\w\s-]/g, " ")
-                    .split(/\s+/)
-                    .filter((t) => t.length > 1 && !stopWords.has(t));
+    // Properties directly served by backend API (with backend banner mutual exclusion)
+    const finalRentals = backendRentals ?? rentals;
 
-                const searchableText = `${rental.title} ${rental.area_name || ""} ${rental.city_name || ""} ${rental.tagline || ""} ${rental.address || ""}`.toLowerCase();
-                if (tokens.length > 0) {
-                    const matchesAny = tokens.some((t) => searchableText.includes(t));
-                    if (!matchesAny) return false;
-                } else {
-                    const q = filters.searchQuery.toLowerCase();
-                    if (!searchableText.includes(q)) return false;
-                }
-            }
-
-            // 2. Active Tab Category Pill
-            if (activeTab !== "all") {
-                if (rental.category !== activeTab) {
-                    return false;
-                }
-            }
-
-            // 3. Sidebar Categories Checklist
-            if (filters.categories.length > 0) {
-                if (!filters.categories.includes(rental.category)) {
-                    return false;
-                }
-            }
-
-            // 4. Max Price
-            const price = parseFloat(rental.price_per_night || "0");
-            if (price > 0 && price > filters.maxPrice) {
-                return false;
-            }
-
-            // 5. Min Bedrooms
-            if (filters.minBedrooms > 0 && rental.bedrooms < filters.minBedrooms) {
-                return false;
-            }
-
-            // 6. Instant Book Only
-            if (filters.instantBookOnly && !rental.instant_book) {
-                return false;
-            }
-
-            // 7. Pets Allowed Only
-            if (filters.petsAllowedOnly && !rental.allows_pets) {
-                return false;
-            }
-
-            // 8. Superhost Only
-            if (filters.superhostOnly && !rental.is_superhost) {
-                return false;
-            }
-
-            // 9. Amenities Checklist
-            if (filters.selectedAmenities.length > 0) {
-                const rentalAmenities = (rental.amenities_list || []).map((a) => a.name.toLowerCase());
-                const matchesAll = filters.selectedAmenities.every((req) =>
-                    rentalAmenities.includes(req.toLowerCase())
-                );
-                if (!matchesAll) {
-                    return false;
-                }
-            }
-
-            return true;
-        });
-    }, [baseRentals, filters, activeTab]);
-
-    // Top 4 Sponsored Vacation Rentals (dynamically loaded & location-aware)
-    const [sponsoredRentals, setSponsoredRentals] = useState<VacationRental[]>([]);
-
-    const handleSponsoredRentalsLoaded = useCallback((campaigns: any[]) => {
-        const top4 = (campaigns || []).slice(0, 4);
-        const mapped: VacationRental[] = [];
-
-        for (const c of top4) {
-            const existing = baseRentals.find(
-                (r) => String(r.id) === String(c.vacation_rental) || (c.target_property_slug && r.slug === c.target_property_slug)
-            );
-            if (existing) {
-                mapped.push({
-                    ...existing,
-                    is_sponsored: true,
-                    campaign_id: c.id,
-                });
-            } else if (c.target_property_title && c.target_property_slug) {
-                mapped.push({
-                    id: String(c.vacation_rental || c.id),
-                    title: c.target_property_title,
-                    slug: c.target_property_slug,
-                    city_name: c.target_property_city || "Destination",
-                    address: c.target_property_address || c.target_property_city || "",
-                    price_per_night: String(c.target_property_price || "0"),
-                    rating_avg: String(c.target_property_rating || "5.0"),
-                    category: "villa",
-                    category_display: "Luxury Villa",
-                    images: c.property_image_url ? [{ id: 1, image: c.property_image_url, is_primary: true }] : [],
-                    is_sponsored: true,
-                    campaign_id: c.id,
-                    is_active: true,
-                    is_featured: true,
-                    is_verified: true,
-                    is_superhost: true,
-                    bedrooms: 2,
-                    bathrooms: 2,
-                    max_guests: 4,
-                    instant_bookable: true,
-                    allows_pets: true,
-                    cancellation_policy: "flexible",
-                    check_in_time: "15:00",
-                    check_out_time: "11:00",
-                    rating_count: 18,
-                });
-            }
-        }
-        setSponsoredRentals(mapped);
-    }, [baseRentals]);
-
-    // Combine Top 4 Sponsored Rentals at the beginning with non-duplicate organic listings
-    const finalRentals = useMemo(() => {
-        if (!sponsoredRentals.length) return filteredRentals;
-        const sponsoredIds = new Set(sponsoredRentals.map((s) => String(s.id)));
-        const nonDuplicateFiltered = filteredRentals.filter((r) => !sponsoredIds.has(String(r.id)));
-        return [...sponsoredRentals, ...nonDuplicateFiltered];
-    }, [sponsoredRentals, filteredRentals]);
+    const hasPendingChanges = useMemo(() => {
+        return JSON.stringify(stagedFilters) !== JSON.stringify(appliedFilters);
+    }, [stagedFilters, appliedFilters]);
 
     const activeFiltersCount = useMemo(() => {
         let count = 0;
-        if (filters.categories.length > 0) count += filters.categories.length;
-        if (filters.maxPrice < 35000) count += 1;
-        if (filters.minBedrooms > 0) count += 1;
-        if (filters.instantBookOnly) count += 1;
-        if (filters.petsAllowedOnly) count += 1;
-        if (filters.superhostOnly) count += 1;
-        if (filters.selectedAmenities.length > 0) count += filters.selectedAmenities.length;
-        if (filters.searchQuery.trim()) count += 1;
+        if (appliedFilters.categories.length > 0) count += appliedFilters.categories.length;
+        if (appliedFilters.maxPrice < 35000) count += 1;
+        if (appliedFilters.minBedrooms > 0) count += 1;
+        if (appliedFilters.instantBookOnly) count += 1;
+        if (appliedFilters.petsAllowedOnly) count += 1;
+        if (appliedFilters.superhostOnly) count += 1;
+        if (appliedFilters.selectedAmenities.length > 0) count += appliedFilters.selectedAmenities.length;
+        if (appliedFilters.searchQuery.trim()) count += 1;
         return count;
-    }, [filters]);
+    }, [appliedFilters]);
+
+    const stagedFiltersCount = useMemo(() => {
+        let count = 0;
+        if (stagedFilters.categories.length > 0) count += stagedFilters.categories.length;
+        if (stagedFilters.maxPrice < 35000) count += 1;
+        if (stagedFilters.minBedrooms > 0) count += 1;
+        if (stagedFilters.instantBookOnly) count += 1;
+        if (stagedFilters.petsAllowedOnly) count += 1;
+        if (stagedFilters.superhostOnly) count += 1;
+        if (stagedFilters.selectedAmenities.length > 0) count += stagedFilters.selectedAmenities.length;
+        if (stagedFilters.searchQuery.trim()) count += 1;
+        return count;
+    }, [stagedFilters]);
+
+    const handleApplyFilters = () => {
+        setAppliedFilters(stagedFilters);
+        setIsMobileFilterOpen(false);
+    };
 
     const handleResetFilters = () => {
-        setFilters(INITIAL_FILTERS);
+        setStagedFilters(INITIAL_FILTERS);
+        setAppliedFilters(INITIAL_FILTERS);
         setActiveTab("all");
+        setSearchInput("");
         setBackendRentals(null);
     };
 
@@ -310,7 +206,9 @@ export default function VacationRentalsLayout({ rentals }: VacationRentalsLayout
                                 onKeyDown={(e) => {
                                     if (e.key === "Enter") {
                                         e.preventDefault();
-                                        setFilters((prev) => ({ ...prev, searchQuery: searchInput.trim() }));
+                                        const trimmed = searchInput.trim();
+                                        setStagedFilters((prev) => ({ ...prev, searchQuery: trimmed }));
+                                        setAppliedFilters((prev) => ({ ...prev, searchQuery: trimmed }));
                                     }
                                 }}
                                 className="w-full text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none bg-transparent pr-2"
@@ -320,7 +218,8 @@ export default function VacationRentalsLayout({ rentals }: VacationRentalsLayout
                                     type="button"
                                     onClick={() => {
                                         setSearchInput("");
-                                        setFilters((prev) => ({ ...prev, searchQuery: "" }));
+                                        setStagedFilters((prev) => ({ ...prev, searchQuery: "" }));
+                                        setAppliedFilters((prev) => ({ ...prev, searchQuery: "" }));
                                     }}
                                     className="p-1.5 text-slate-400 hover:text-slate-600 rounded"
                                 >
@@ -330,7 +229,9 @@ export default function VacationRentalsLayout({ rentals }: VacationRentalsLayout
                             <button
                                 type="button"
                                 onClick={() => {
-                                    setFilters((prev) => ({ ...prev, searchQuery: searchInput.trim() }));
+                                    const trimmed = searchInput.trim();
+                                    setStagedFilters((prev) => ({ ...prev, searchQuery: trimmed }));
+                                    setAppliedFilters((prev) => ({ ...prev, searchQuery: trimmed }));
                                 }}
                                 className="px-5 py-2.5 rounded bg-[#1E1B4B] hover:bg-[#312E81] text-white text-xs sm:text-sm font-semibold transition-colors shrink-0 shadow-sm"
                             >
@@ -343,8 +244,8 @@ export default function VacationRentalsLayout({ rentals }: VacationRentalsLayout
 
             {/* DYNAMIC TOP ROTATING AD BANNER (Location-Aware) */}
             <VacationRentalAdBanner
-                activeCity={filters.searchQuery}
-                onSponsoredLoaded={handleSponsoredRentalsLoaded}
+                activeCity={appliedFilters.searchQuery}
+                searchId={searchIdRef.current}
             />
 
             {/* 2. CATEGORY PILLS BAR + STICKY MOBILE FILTER (Sticky at Top) */}
@@ -377,13 +278,12 @@ export default function VacationRentalsLayout({ rentals }: VacationRentalsLayout
                                     <button
                                         key={tab.key}
                                         onClick={() => setActiveTab(tab.key)}
-                                        className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
-                                            isActive
-                                                ? "bg-[#1E1B4B] text-white shadow-xs"
-                                                : "bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900"
-                                        }`}
+                                        className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${isActive
+                                            ? "bg-rose-50 text-rose-700 border border-rose-300/90 shadow-2xs font-bold"
+                                            : "bg-slate-100/90 text-slate-600 hover:bg-slate-200/80 hover:text-slate-900 border border-transparent"
+                                            }`}
                                     >
-                                        <Icon size={14} className={isActive ? "text-rose-300" : "text-slate-500"} />
+                                        <Icon size={14} className={isActive ? "text-rose-600" : "text-slate-500"} />
                                         <span>{tab.label}</span>
                                     </button>
                                 );
@@ -408,9 +308,11 @@ export default function VacationRentalsLayout({ rentals }: VacationRentalsLayout
                     {/* Desktop Sidebar (Right Column - 280px, Sticky & Self-Contained) */}
                     <div className="hidden lg:block w-[280px] shrink-0 sticky top-32 self-start">
                         <VacationRentalFiltersSidebar
-                            filters={filters}
-                            onFilterChange={setFilters}
+                            filters={stagedFilters}
+                            onFilterChange={setStagedFilters}
                             onResetFilters={handleResetFilters}
+                            onApply={handleApplyFilters}
+                            hasPendingChanges={hasPendingChanges}
                             totalCount={rentals.length}
                             filteredCount={finalRentals.length}
                         />
@@ -419,7 +321,15 @@ export default function VacationRentalsLayout({ rentals }: VacationRentalsLayout
             </main>
 
             {/* 4. OFF-CANVAS RIGHT-SIDE SLIDE-OVER DRAWER (Uniform with Hotels) */}
-            <Sheet open={isMobileFilterOpen} onOpenChange={setIsMobileFilterOpen}>
+            <Sheet
+                open={isMobileFilterOpen}
+                onOpenChange={(open) => {
+                    setIsMobileFilterOpen(open);
+                    if (!open) {
+                        setStagedFilters(appliedFilters);
+                    }
+                }}
+            >
                 <SheetContent
                     side="right"
                     showCloseButton={false}
@@ -435,7 +345,12 @@ export default function VacationRentalsLayout({ rentals }: VacationRentalsLayout
                                 <SheetTitle className="text-base font-extrabold text-slate-950 tracking-tight">
                                     Filter Vacation Rentals
                                 </SheetTitle>
-                                <p className="text-[11px] font-semibold text-slate-500">
+                                {stagedFiltersCount > 0 && (
+                                    <span className="text-[10px] font-bold text-rose-700 bg-rose-50 border border-rose-100 px-1.5 py-0.5 rounded-full shrink-0">
+                                        {stagedFiltersCount} selected
+                                    </span>
+                                )}
+                                <p className="text-[11px] font-semibold text-slate-500 mt-0.5">
                                     {finalRentals.length} of {rentals.length} properties available
                                 </p>
                             </div>
@@ -448,9 +363,11 @@ export default function VacationRentalsLayout({ rentals }: VacationRentalsLayout
                     {/* Scrollable Body */}
                     <div className="flex-1 overflow-y-auto px-5 py-5 overscroll-contain">
                         <VacationRentalFiltersSidebar
-                            filters={filters}
-                            onFilterChange={setFilters}
+                            filters={stagedFilters}
+                            onFilterChange={setStagedFilters}
                             onResetFilters={handleResetFilters}
+                            onApply={handleApplyFilters}
+                            hasPendingChanges={hasPendingChanges}
                             totalCount={rentals.length}
                             filteredCount={finalRentals.length}
                             isDrawerMode={true}
@@ -462,18 +379,29 @@ export default function VacationRentalsLayout({ rentals }: VacationRentalsLayout
                         <button
                             type="button"
                             onClick={handleResetFilters}
-                            className="px-4 py-2.5 text-xs font-bold text-slate-700 hover:text-slate-950 hover:bg-slate-100 rounded-xl transition-colors border border-slate-200 cursor-pointer"
+                            disabled={stagedFiltersCount === 0}
+                            className={`px-4 py-2.5 text-xs font-bold rounded-xl transition-colors border cursor-pointer ${
+                                stagedFiltersCount > 0
+                                    ? "text-slate-700 hover:text-slate-950 hover:bg-slate-100 border-slate-200"
+                                    : "text-slate-300 border-slate-100 cursor-not-allowed opacity-60"
+                            }`}
                         >
                             Reset All
                         </button>
-                        <SheetClose asChild>
-                            <button
-                                type="button"
-                                className="flex-1 py-2.5 px-4 bg-[#1E1B4B] hover:bg-[#312E81] text-white text-xs sm:text-sm font-bold rounded-xl transition-all shadow-md active:scale-98 cursor-pointer text-center"
-                            >
-                                Show {finalRentals.length} Properties
-                            </button>
-                        </SheetClose>
+                        <button
+                            type="button"
+                            onClick={handleApplyFilters}
+                            className={`flex-1 py-2.5 px-4 text-white text-xs sm:text-sm font-bold rounded-xl transition-all shadow-md active:scale-98 cursor-pointer text-center flex items-center justify-center gap-1.5 ${
+                                hasPendingChanges
+                                    ? "bg-[#1E1B4B] hover:bg-[#312E81] ring-2 ring-rose-300/50"
+                                    : "bg-[#1E1B4B] hover:bg-[#312E81]"
+                            }`}
+                        >
+                            <span>Show Properties</span>
+                            {hasPendingChanges && (
+                                <span className="w-1.5 h-1.5 rounded-full bg-rose-400 animate-pulse" />
+                            )}
+                        </button>
                     </div>
                 </SheetContent>
             </Sheet>

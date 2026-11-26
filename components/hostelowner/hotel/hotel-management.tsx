@@ -30,13 +30,14 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select";
-import RoomsUnitsTab from "@/components/hostelowner/hostel/hostelrooms/rooms-units/rooms-units-tab";
+import HotelRoomsUnitsTab from "./rooms-units/hotel-rooms-units-tab";
 import HotelBookingDashboard from "@/components/hostelowner/hotel/hotelbooking/hotel-booking-dashboard";
 import { useHotelManagement } from "./hotel-management-hooks";
 import HotelForm from "./hotel-form";
 import HotelCard from "./hotel-card";
 import HotelPhotoModal from "./hotel-photo-modal";
 import HotelRoomTypeModal from "./hotelrooms/hotel-room-type-modal";
+import type { TabType } from "./hotel-management-types";
 
 const HotelMapPicker = dynamic(() => import("./hotel-map-picker"), {
     ssr: false,
@@ -49,8 +50,12 @@ const HotelMapPicker = dynamic(() => import("./hotel-map-picker"), {
     ),
 });
 
-export default function HotelOwnerManagement() {
-    const h = useHotelManagement();
+interface HotelOwnerManagementProps {
+    initialTab?: TabType;
+}
+
+export default function HotelOwnerManagement({ initialTab }: HotelOwnerManagementProps = {}) {
+    const h = useHotelManagement(initialTab);
     const hotelFormRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
@@ -111,7 +116,7 @@ export default function HotelOwnerManagement() {
             ) : h.activeTab === "bookings" ? (
                 <HotelBookingDashboard hideTopTabs={true} />
             ) : h.activeTab === "rooms" ? (
-                <RoomsUnitsTab propertyType="hotel" hotels={h.hotels} initialSelectedPropertyId={h.selectedHotelForRooms} onRefresh={() => h.refetch()} isRefetching={h.isRefetching} />
+                <HotelRoomsUnitsTab hotels={h.hotels} initialSelectedPropertyId={h.selectedHotelForRooms} onRefresh={() => h.refetch()} isRefetching={h.isRefetching} />
             ) : (
                 <>
                     {/* Top Header */}

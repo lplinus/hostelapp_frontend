@@ -21,7 +21,6 @@ import HostelRatings from "./detail/HostelRatings";
 import HostelReviews from "./detail/HostelReviews";
 import BookingSidebar from "./detail/BookingSidebar";
 import MobileBookingBar from "./detail/MobileBookingBar";
-import { FullPageAvailabilityLoader } from "@/components/ui/FullPageAvailabilityLoader";
 
 interface Props {
     hostel: HostelDetail;
@@ -204,14 +203,6 @@ export default function HostelDetailClient({ hostel }: Props) {
                 setSelectedRoom={setSelectedRoom}
                 isCheckingAvailability={isCheckingAvailability}
                 setIsCheckingAvailability={setIsCheckingAvailability}
-            />
-
-            {/* Whole-page availability checking loader */}
-            <FullPageAvailabilityLoader
-                isChecking={isCheckingAvailability}
-                onClose={() => setIsCheckingAvailability(false)}
-                title="Checking Hostel Availability"
-                subtitle={`Verifying bed & room inventory at ${hostel.name}...`}
             />
         </div>
     );

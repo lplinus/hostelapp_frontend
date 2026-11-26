@@ -240,9 +240,9 @@ export default function HotelCard({ hotel }: HotelCardProps) {
                                     {hotel.rating_count ? `${hotel.rating_count} reviews` : "Verified reviews"}
                                 </span>
                             </div>
-                            <div className="h-7 sm:h-8 px-2 rounded-md bg-[#1E1B4B] text-white flex items-center justify-center gap-1 text-xs font-bold shrink-0 shadow-xs">
+                            <div className="h-7 sm:h-8 px-2.5 rounded-md bg-slate-100 border border-slate-200/90 text-slate-900 flex items-center justify-center gap-1 text-xs font-bold shrink-0 shadow-2xs">
                                 <span>{ratingDisplay}</span>
-                                <CustomStarIcon className="w-3 h-3 shrink-0" fill="#FFFFFF" />
+                                <CustomStarIcon className="w-3 h-3 shrink-0" fill="#070707" />
                             </div>
                         </div>
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
     getMyVacationRentals,
@@ -16,46 +16,56 @@ import type {
     VacationRentalBookingStatus,
 } from "@/types/vacationrental.types";
 import { useAuth } from "@/hooks/useAuth";
+import { authApiClient } from "@/lib/api/auth-client";
 import { tokenManager } from "@/lib/token";
 import { toast } from "sonner";
 
-export function useVacationDashboard() {
+export function useVacationDashboard(initialTab?: "properties" | "rooms" | "bookings") {
     const { user } = useAuth();
     const queryClient = useQueryClient();
     const isAuthenticated =
         !!user && tokenManager.getAuthFlag() === "authenticated";
 
     const router = useRouter();
+    const pathname = usePathname();
     const searchParams = useSearchParams();
-    const tabParam = searchParams.get("tab");
+    const tabParam = searchParams?.get("tab");
+
+    const validTabs: Array<"properties" | "rooms" | "bookings"> = [
+        "properties",
+        "rooms",
+        "bookings",
+    ];
+
+    const resolveTab = (p: string | null | undefined, currentPath?: string): "properties" | "rooms" | "bookings" => {
+        if (initialTab && validTabs.includes(initialTab)) return initialTab;
+        if (currentPath) {
+            if (currentPath.includes("/vacationrental/rooms")) return "rooms";
+            if (currentPath.includes("/vacationrental/bookings") || currentPath.includes("/vacationbooking")) return "bookings";
+            if (currentPath.includes("/vacationrental/properties")) return "properties";
+        }
+        if (!p) return "properties";
+        if (p === "bookings" || p === "booking") return "bookings";
+        if (p === "rooms" || p === "room") return "rooms";
+        return "properties";
+    };
 
     /* ── Tab state ─────────────────────────────────────────────── */
 
     const [localTab, setLocalTab] = useState<
         "properties" | "rooms" | "bookings"
-    >(
-        tabParam === "bookings"
-            ? "bookings"
-            : tabParam === "rooms"
-              ? "rooms"
-              : "properties"
-    );
+    >(resolveTab(tabParam, pathname));
     const [isSwitchingTab, setIsSwitchingTab] = useState(false);
 
     useEffect(() => {
-        const target =
-            tabParam === "bookings"
-                ? "bookings"
-                : tabParam === "rooms"
-                  ? "rooms"
-                  : "properties";
+        const target = resolveTab(tabParam, pathname);
         if (target !== localTab) {
             setIsSwitchingTab(true);
             setLocalTab(target);
             const timer = setTimeout(() => setIsSwitchingTab(false), 280);
             return () => clearTimeout(timer);
         }
-    }, [tabParam, localTab]);
+    }, [tabParam, pathname, initialTab]);
 
     const handleTabChange = (
         newTab: "properties" | "rooms" | "bookings"
@@ -63,13 +73,7 @@ export function useVacationDashboard() {
         if (newTab === localTab) return;
         setIsSwitchingTab(true);
         setLocalTab(newTab);
-        const queryParam =
-            newTab === "bookings"
-                ? "bookings"
-                : newTab === "rooms"
-                  ? "rooms"
-                  : "property";
-        router.replace(`/vacanrentalbooking?tab=${queryParam}`, {
+        router.replace(`/vacationrental/${newTab}`, {
             scroll: false,
         });
         setTimeout(() => {
@@ -114,11 +118,13 @@ export function useVacationDashboard() {
             "guest",
             user?.id,
             selectedStatus,
+            searchQuery,
         ],
         queryFn: () =>
             getMyVacationRentalBookings({
                 status:
                     selectedStatus === "all" ? undefined : selectedStatus,
+                search: searchQuery.trim() || undefined,
             }),
         enabled:
             isAuthenticated && perspective === "guest" && !!user?.id,
@@ -136,11 +142,13 @@ export function useVacationDashboard() {
             "host",
             user?.id,
             selectedStatus,
+            searchQuery,
         ],
         queryFn: () =>
             getHostedVacationRentalBookings({
                 status:
                     selectedStatus === "all" ? undefined : selectedStatus,
+                search: searchQuery.trim() || undefined,
             }),
         enabled:
             isAuthenticated && perspective === "host" && !!user?.id,
@@ -151,6 +159,14 @@ export function useVacationDashboard() {
         queryKey: ["myVacationRentalsList", user?.id],
         queryFn: () => getMyVacationRentals(),
         enabled: isAuthenticated && !!user?.id,
+    });
+
+    // KPI Metrics directly queried from backend aggregation endpoint
+    const { data: dashboardStats } = useQuery({
+        queryKey: ["dashboardStats", user?.id],
+        queryFn: () => authApiClient.get<any>("/api/dashboard/stats/"),
+        enabled: isAuthenticated && !!user?.id,
+        refetchInterval: isAuthenticated ? 6000 : false,
     });
 
     /* ── Derived values ────────────────────────────────────────── */
@@ -182,7 +198,7 @@ export function useVacationDashboard() {
         onError: (err: any) => {
             toast.error(
                 err?.response?.data?.detail ||
-                    "Failed to approve reservation."
+                "Failed to approve reservation."
             );
         },
     });
@@ -206,7 +222,7 @@ export function useVacationDashboard() {
         onError: (err: any) => {
             toast.error(
                 err?.response?.data?.detail ||
-                    "Failed to decline reservation."
+                "Failed to decline reservation."
             );
         },
     });
@@ -230,34 +246,26 @@ export function useVacationDashboard() {
         onError: (err: any) => {
             toast.error(
                 err?.response?.data?.detail ||
-                    "Failed to cancel reservation."
+                "Failed to cancel reservation."
             );
         },
     });
 
-    /* ── Client-side search filtering ──────────────────────────── */
+    /* ── Backend filtered bookings ────────────────────────────── */
 
-    const filteredBookings = activeList.filter((b) => {
-        const query = searchQuery.toLowerCase().trim();
-        if (!query) return true;
-        const refMatch = b.booking_reference.toLowerCase().includes(query);
-        const titleMatch = b.rental_title?.toLowerCase().includes(query);
-        const guestMatch = b.guest_details?.guest_name
-            .toLowerCase()
-            .includes(query);
-        return refMatch || titleMatch || guestMatch;
-    });
+    const filteredBookings = activeList;
 
-    /* ── KPI metrics ───────────────────────────────────────────── */
+    /* ── KPI metrics directly from backend stats aggregation ───────── */
+    const vrStream = dashboardStats?.streams?.vacation_rental;
 
-    const totalCount = activeList.length;
-    const upcomingCount = activeList.filter(
+    const totalCount = vrStream?.total ?? activeList.length;
+    const upcomingCount = vrStream?.confirmed ?? activeList.filter(
         (b) => b.status === "confirmed"
     ).length;
     const pendingCount = activeList.filter(
         (b) => b.status === "pending_approval"
     ).length;
-    const totalRevenueSum = activeList
+    const totalRevenueSum = vrStream?.revenue ?? activeList
         .filter((b) => b.status !== "cancelled" && b.status !== "declined")
         .reduce((sum, b) => sum + parseFloat(b.total_price || "0"), 0);
 

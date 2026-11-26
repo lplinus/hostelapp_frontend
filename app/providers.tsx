@@ -2,7 +2,7 @@
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useState, useEffect } from 'react';
-import { refreshAccessToken } from '@/lib/auth';
+import { refreshAccessToken, isBackendUnavailable } from '@/lib/auth';
 
 interface ProvidersProps {
     children: React.ReactNode;
@@ -25,6 +25,9 @@ export default function Providers({ children, isAuthenticated }: ProvidersProps)
 
             refreshAccessToken().then((token) => {
                 if (!token) {
+                    // Backend down (not a logout): keep the session and stay on the page.
+                    if (isBackendUnavailable()) return;
+
                     queryClient.setQueryData(['authUser'], null);
                     queryClient.invalidateQueries({ queryKey: ['authUser'] });
                     

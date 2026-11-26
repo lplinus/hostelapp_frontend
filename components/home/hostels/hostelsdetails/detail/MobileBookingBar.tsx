@@ -133,7 +133,7 @@ export default function MobileBookingBar({
 
         setIsCheckingAvailability(true);
         const startTime = Date.now();
-        const MIN_WAIT_MS = 6000;
+        const MIN_WAIT_MS = 2000;
 
         try {
             const targetRoomType = selectedRoom || (roomTypes && roomTypes.length > 0 ? roomTypes[0] : null);

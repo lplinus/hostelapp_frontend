@@ -14,6 +14,7 @@ import type {
     HotelBookingStatus,
 } from "@/types/hotel.types";
 import { useAuth } from "@/hooks/useAuth";
+import { authApiClient } from "@/lib/api/auth-client";
 import { tokenManager } from "@/lib/token";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -45,7 +46,9 @@ import {
     ExternalLink,
     Lock,
     Eye,
+    UserPlus,
 } from "lucide-react";
+import HotelWalkinModal from "./hotel-walkin-modal";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -100,6 +103,7 @@ export default function HotelBookingDashboard({ hideTopTabs = false }: HotelBook
     const [previewDoc, setPreviewDoc] = useState<{ url: string; name: string } | null>(null);
     const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
     const [cancelReason, setCancelReason] = useState("");
+    const [isWalkinModalOpen, setIsWalkinModalOpen] = useState(false);
 
     const {
         data: bookings = [],
@@ -107,10 +111,19 @@ export default function HotelBookingDashboard({ hideTopTabs = false }: HotelBook
         isRefetching,
         refetch,
     } = useQuery({
-        queryKey: ["hotelBookings", user?.id, selectedStatus],
+        queryKey: ["hotelBookings", user?.id, selectedStatus, searchQuery],
         queryFn: () => getMyHotelBookings({
             status: selectedStatus === "all" ? undefined : selectedStatus,
+            search: searchQuery.trim() || undefined,
         }),
+        enabled: isAuthenticated && !!user?.id,
+        refetchInterval: isAuthenticated ? 6000 : false,
+    });
+
+    // KPI Metrics directly queried from backend aggregation endpoint
+    const { data: dashboardStats } = useQuery({
+        queryKey: ["dashboardStats", user?.id],
+        queryFn: () => authApiClient.get<any>("/api/dashboard/stats/"),
         enabled: isAuthenticated && !!user?.id,
         refetchInterval: isAuthenticated ? 6000 : false,
     });
@@ -206,22 +219,15 @@ export default function HotelBookingDashboard({ hideTopTabs = false }: HotelBook
         }
     };
 
-    // Filter by client search query
-    const filteredBookings = bookings.filter((b) => {
-        const query = searchQuery.toLowerCase().trim();
-        if (!query) return true;
-        const refMatch = b.booking_reference.toLowerCase().includes(query);
-        const hotelMatch = b.hotel_name?.toLowerCase().includes(query);
-        const roomMatch = b.room_type_name?.toLowerCase().includes(query);
-        const guestMatch = b.guest_details?.guest_name.toLowerCase().includes(query);
-        return refMatch || hotelMatch || roomMatch || guestMatch;
-    });
+    // Results are filtered directly on the backend
+    const filteredBookings = bookings;
 
-    // KPI Metrics
-    const totalBookingsCount = bookings.length;
-    const activeStaysCount = bookings.filter((b) => b.status === "checked_in").length;
-    const upcomingCount = bookings.filter((b) => b.status === "confirmed").length;
-    const totalSpentAmount = bookings
+    // KPI Metrics directly from backend stats aggregation
+    const hotelStream = dashboardStats?.streams?.hotel;
+    const totalBookingsCount = hotelStream?.total ?? bookings.length;
+    const activeStaysCount = hotelStream?.confirmed ?? bookings.filter((b) => b.status === "checked_in").length;
+    const upcomingCount = hotelStream?.total ? Math.max(0, hotelStream.total - (hotelStream.cancelled || 0)) : bookings.filter((b) => b.status === "confirmed").length;
+    const totalSpentAmount = hotelStream?.revenue ?? bookings
         .filter((b) => b.status !== "cancelled")
         .reduce((sum, b) => sum + parseFloat(b.total_amount || "0"), 0);
 
@@ -304,6 +310,16 @@ export default function HotelBookingDashboard({ hideTopTabs = false }: HotelBook
                 </div>
 
                 <div className="flex items-center gap-2.5">
+                    <Button
+                        size="sm"
+                        onClick={() => setIsWalkinModalOpen(true)}
+                        className="gap-1.5 text-xs font-semibold bg-[#312E81] hover:bg-[#252269] text-white shadow-xs rounded-md"
+                    >
+                        <UserPlus size={13} />
+                        <span className="hidden sm:inline">+ Walk-in Booking</span>
+                        <span className="sm:hidden">+ Walk-in</span>
+                    </Button>
+
                     <Button
                         variant="outline"
                         size="sm"
@@ -407,14 +423,14 @@ export default function HotelBookingDashboard({ hideTopTabs = false }: HotelBook
                             <button
                                 key={opt.key}
                                 onClick={() => setSelectedStatus(opt.key)}
-                                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 shrink-0 ${isSelected
+                                className={`px-3 py-1.5 rounded-sm text-xs font-medium transition-all flex items-center gap-1.5 shrink-0 ${isSelected
                                     ? "bg-primary text-primary-foreground shadow-xs font-semibold"
                                     : "bg-muted/50 hover:bg-muted text-muted-foreground hover:text-foreground"
                                     }`}
                             >
                                 <span>{opt.label}</span>
                                 <span
-                                    className={`px-1.5 py-0.2 rounded-full text-[10px] ${isSelected
+                                    className={`px-1.5 py-0.2 rounded-sm text-[10px] ${isSelected
                                         ? "bg-primary-foreground/20 text-primary-foreground"
                                         : "bg-muted text-muted-foreground"
                                         }`}
@@ -612,7 +628,7 @@ export default function HotelBookingDashboard({ hideTopTabs = false }: HotelBook
                                         {/* Status */}
                                         <TableCell>
                                             <span
-                                                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium border ${statusMeta.textClass}`}
+                                                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-sm text-[11px] font-medium border ${statusMeta.textClass}`}
                                             >
                                                 <span className={`w-1.5 h-1.5 rounded-full ${statusMeta.dotClass}`} />
                                                 {statusMeta.label}
@@ -655,7 +671,7 @@ export default function HotelBookingDashboard({ hideTopTabs = false }: HotelBook
                                                 Reservation Details #{selectedBooking.booking_reference}
                                             </DialogTitle>
                                             <span
-                                                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium border ${getStatusVariant(selectedBooking.status).textClass
+                                                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-sm text-[11px] font-medium border ${getStatusVariant(selectedBooking.status).textClass
                                                     }`}
                                             >
                                                 <span
@@ -1039,6 +1055,14 @@ export default function HotelBookingDashboard({ hideTopTabs = false }: HotelBook
                     </div>
                 </DialogContent>
             </Dialog>
+
+            {/* Offline / Walk-in Booking Modal */}
+            <HotelWalkinModal
+                open={isWalkinModalOpen}
+                onOpenChange={setIsWalkinModalOpen}
+                hotels={hotels}
+                onSuccess={() => refetch()}
+            />
         </div>
     );
 }

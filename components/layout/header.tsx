@@ -126,16 +126,34 @@ export default function Header() {
     pathname.startsWith("/hotelbooking/") ||
     pathname === "/vacanrentalbooking" ||
     pathname.startsWith("/vacanrentalbooking/") ||
+    pathname === "/vacationrental" ||
+    pathname.startsWith("/vacationrental/") ||
+    pathname === "/vacationbooking" ||
+    pathname.startsWith("/vacationbooking/") ||
+    pathname === "/ratingreview" ||
+    pathname.startsWith("/ratingreview/") ||
+    pathname === "/settings" ||
+    pathname.startsWith("/settings/") ||
+    pathname === "/subscription" ||
+    pathname.startsWith("/subscription/") ||
+    pathname === "/notification" ||
+    pathname.startsWith("/notification/") ||
+    pathname === "/help&support" ||
+    pathname.startsWith("/help&support/") ||
     pathname === "/adsense" ||
     pathname.startsWith("/adsense/") ||
     pathname === "/Aiassitance" ||
     pathname.startsWith("/Aiassitance/") ||
     pathname === "/mydocuements" ||
     pathname.startsWith("/mydocuements/") ||
+    pathname === "/operations" ||
+    pathname.startsWith("/operations/") ||
     pathname.startsWith("/vendordashboard") ||
     pathname.startsWith("/usermarketplace") ||
     pathname === "/login" ||
     pathname === "/register" ||
+    pathname === "/verify-email" ||
+    pathname.startsWith("/verify-email/") ||
     pathname === "/home/guestprofile" ||
     pathname.startsWith("/home/guestprofile");
 

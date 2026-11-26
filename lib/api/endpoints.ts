@@ -59,4 +59,12 @@ export const API_ENDPOINTS = {
         ME: '/api/guestprofile/me/',
         BOOKINGS: '/api/guestprofile/bookings/',
     },
+    MAPS: {
+        PINPOINTS: '/api/maps/pinpoints/',
+        PROPERTIES: '/api/maps/properties/',
+        GEOJSON: '/api/maps/pinpoints/geojson/',
+        AUTO_FETCH: '/api/maps/pinpoints/auto-fetch/',
+        OFFLINE_PACKAGE: '/api/maps/pinpoints/offline-package/',
+        PLACES: '/api/maps/places/',
+    },
 } as const;

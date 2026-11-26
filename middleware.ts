@@ -55,6 +55,7 @@ export function middleware(request: NextRequest) {
         (request.nextUrl.pathname.startsWith('/hotel') && !request.nextUrl.pathname.startsWith('/hotels')) ||
         request.nextUrl.pathname.startsWith('/rooms') ||
         request.nextUrl.pathname.startsWith('/bookings') ||
+        request.nextUrl.pathname.startsWith('/ratingreview') ||
         request.nextUrl.pathname.startsWith('/settings') ||
         request.nextUrl.pathname.startsWith('/help') ||
         request.nextUrl.pathname.startsWith('/usermarketplace') ||
@@ -100,5 +101,5 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-    matcher: ['/', '/home', '/admin/:path*', '/owner/:path*', '/dashboard/:path*', '/profile/:path*', '/hostel/:path*', '/hotel/:path*', '/hotel', '/rooms/:path*', '/bookings/:path*', '/settings/:path*', '/help:path*', '/usermarketplace/:path*', '/subscription/:path*', '/notification/:path*', '/vendordashboard/:path*', '/login', '/register', '/help&support'],
+    matcher: ['/', '/home', '/admin/:path*', '/owner/:path*', '/dashboard/:path*', '/profile/:path*', '/hostel/:path*', '/hotel/:path*', '/hotel', '/rooms/:path*', '/bookings/:path*', '/ratingreview/:path*', '/settings/:path*', '/help:path*', '/usermarketplace/:path*', '/subscription/:path*', '/notification/:path*', '/vendordashboard/:path*', '/login', '/register', '/help&support'],
 };

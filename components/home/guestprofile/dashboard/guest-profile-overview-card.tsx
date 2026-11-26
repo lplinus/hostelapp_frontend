@@ -22,11 +22,13 @@ import type { GuestProfile } from "../guest-profile-types";
 interface GuestProfileOverviewCardProps {
     profile: GuestProfile;
     onGoToProfile: () => void;
+    onGoToDocuments?: () => void;
 }
 
 export default function GuestProfileOverviewCard({
     profile,
     onGoToProfile,
+    onGoToDocuments,
 }: GuestProfileOverviewCardProps) {
     const [revealEmail, setRevealEmail] = useState(false);
     const [revealPhone, setRevealPhone] = useState(false);
@@ -141,7 +143,7 @@ export default function GuestProfileOverviewCard({
                     </strong>
                 </span>
                 <button
-                    onClick={onGoToProfile}
+                    onClick={onGoToDocuments || onGoToProfile}
                     className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1 cursor-pointer"
                 >
                     View & update documents <ArrowRight size={12} />

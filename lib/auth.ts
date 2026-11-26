@@ -85,7 +85,19 @@ export async function registerUser(
     return data;
 }
 
+/**
+ * True when the most recent refresh attempt failed because the backend could not be
+ * reached (network error / 5xx / proxy ECONNREFUSED) rather than because the session
+ * is invalid. In that case the user must NOT be logged out or redirected, otherwise
+ * middleware (which still sees the refresh cookie) bounces /login <-> /dashboard forever.
+ */
+let lastRefreshFailedDueToServer = false;
+export function isBackendUnavailable(): boolean {
+    return lastRefreshFailedDueToServer;
+}
+
 export async function refreshAccessToken(): Promise<string | null> {
+    lastRefreshFailedDueToServer = false;
     try {
         const csrfToken = getCookie('csrftoken');
         const headers: Record<string, string> = {
@@ -108,6 +120,9 @@ export async function refreshAccessToken(): Promise<string | null> {
             if (response.status === 401 || response.status === 403) {
                 tokenManager.clearAccessToken();
                 tokenManager.clearAuthFlag();
+            } else {
+                // 5xx / proxy failure: backend is down, session may still be valid.
+                lastRefreshFailedDueToServer = true;
             }
             return null;
         }
@@ -119,6 +134,7 @@ export async function refreshAccessToken(): Promise<string | null> {
     } catch (err) {
         console.warn('[Auth] Token refresh network error:', err);
         // Don't clear auth state on network errors — the token might still be valid
+        lastRefreshFailedDueToServer = true;
         return null;
     }
 }

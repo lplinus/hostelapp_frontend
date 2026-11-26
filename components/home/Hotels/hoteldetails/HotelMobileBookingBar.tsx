@@ -132,8 +132,13 @@ export function HotelMobileBookingBar({
                                                         }`}
                                                     >
                                                         <div>
-                                                            <div className="flex items-center gap-1.5">
+                                                            <div className="flex items-center gap-1.5 flex-wrap">
                                                                 <p className="text-xs font-bold text-[#1A1916]">{room.name}</p>
+                                                                {room.room_number && (
+                                                                    <span className="text-[9.5px] px-1.5 py-0.2 font-bold rounded-[2px] bg-[#312E81] text-white font-mono tracking-tight uppercase">
+                                                                        Room {room.room_number}
+                                                                    </span>
+                                                                )}
                                                                 {(room.is_available && (room.rooms_available === undefined || room.rooms_available > 0)) ? (
                                                                     <span className="inline-flex items-center gap-0.5 text-[9px] font-semibold text-[#1A1916] bg-[#DBD5C8] px-1.5 py-0.2 rounded-md border border-[#D2CABC]">
                                                                         <CheckCircle2 size={10} className="text-[#1F1E1B]" />

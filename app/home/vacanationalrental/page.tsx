@@ -15,12 +15,13 @@ export const metadata: Metadata = {
 };
 
 export default async function VacationRentalsPage() {
+    const searchId = `s_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     let rentals: any[] = [];
     try {
-        rentals = await getVacationRentals();
+        rentals = await getVacationRentals({ search_id: searchId });
     } catch (err) {
         console.error("Failed to fetch vacation rentals for listing:", err);
     }
 
-    return <VacationRentalsLayout rentals={rentals} />;
+    return <VacationRentalsLayout rentals={rentals} initialSearchId={searchId} />;
 }

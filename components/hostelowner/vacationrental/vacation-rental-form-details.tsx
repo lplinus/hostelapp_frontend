@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Image from "next/image";
 import type { VacationRental } from "@/types/vacationrental.types";
 import type { VacationRentalFormData } from "./vacation-rental-hooks";
@@ -12,6 +13,14 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+    Dialog,
+    DialogContent,
+    DialogHeader,
+    DialogTitle,
+    DialogDescription,
+    DialogFooter,
+} from "@/components/ui/dialog";
 
 interface VacationRentalFormDetailsProps {
     formData: VacationRentalFormData;
@@ -35,6 +44,7 @@ export default function VacationRentalFormDetails({
     handleDeletePhoto, setIsCreating, setEditingRental, resetForm,
     rentalMutation, formImageFiles,
 }: VacationRentalFormDetailsProps) {
+    const [photoToDeleteId, setPhotoToDeleteId] = useState<number | null>(null);
     return (
         <>
             {/* Section 7: Amenities */}
@@ -114,7 +124,7 @@ export default function VacationRentalFormDetails({
                                             <div key={img.id || index} className="relative h-24 rounded-lg overflow-hidden border border-slate-200 shadow-2xs group bg-slate-100">
                                                 {imgUrl ? (<Image src={imgUrl} alt={img.caption || `Property photo ${index + 1}`} fill className="object-cover" />) : null}
                                                 {img.is_primary && (<span className="absolute bottom-1.5 left-1.5 bg-[#312E81] text-white text-[9px] font-bold px-1.5 py-0.5 rounded shadow-xs">Cover</span>)}
-                                                <button type="button" onClick={async () => { if (confirm("Remove this photo from the property?")) { await handleDeletePhoto(img.id); } }} title="Delete photo" className="absolute top-1.5 right-1.5 bg-black/75 hover:bg-rose-600 text-white rounded-md p-1 transition-colors shadow-xs cursor-pointer opacity-90 group-hover:opacity-100">
+                                                <button type="button" onClick={() => setPhotoToDeleteId(img.id)} title="Delete photo" className="absolute top-1.5 right-1.5 bg-black/75 hover:bg-rose-600 text-white rounded-md p-1 transition-colors shadow-xs cursor-pointer opacity-90 group-hover:opacity-100">
                                                     <Trash2 size={12} />
                                                 </button>
                                             </div>
@@ -168,6 +178,39 @@ export default function VacationRentalFormDetails({
                     <span>{rentalMutation.isPending ? "Saving Property..." : editingRental ? "Save Changes" : "Publish Vacation Rental"}</span>
                 </Button>
             </div>
+
+            <Dialog open={photoToDeleteId !== null} onOpenChange={(open) => { if (!open) setPhotoToDeleteId(null); }}>
+                <DialogContent className="max-w-md p-5 rounded-xl border border-border bg-card shadow-lg">
+                    <DialogHeader className="space-y-1.5">
+                        <DialogTitle className="text-sm font-bold flex items-center gap-2 text-foreground">
+                            <span className="w-7 h-7 rounded-md bg-rose-500/10 border border-rose-500/25 flex items-center justify-center shrink-0">
+                                <Trash2 size={14} className="text-rose-600" />
+                            </span>
+                            <span>Remove Photo</span>
+                        </DialogTitle>
+                        <DialogDescription className="text-xs text-muted-foreground pl-9">
+                            Remove this photo from the property?
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter className="pt-3 border-t border-border/60 gap-2">
+                        <Button type="button" variant="outline" size="sm" onClick={() => setPhotoToDeleteId(null)} className="h-8 px-3.5 text-xs font-semibold rounded-sm cursor-pointer">
+                            Cancel
+                        </Button>
+                        <Button
+                            type="button"
+                            size="sm"
+                            onClick={async () => {
+                                const id = photoToDeleteId;
+                                setPhotoToDeleteId(null);
+                                if (id !== null) await handleDeletePhoto(id);
+                            }}
+                            className="h-8 px-3.5 text-xs font-semibold rounded-sm bg-rose-600 hover:bg-rose-700 text-white cursor-pointer"
+                        >
+                            Remove Photo
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </>
     );
 }

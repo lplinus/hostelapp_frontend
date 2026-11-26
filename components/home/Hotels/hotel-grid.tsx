@@ -1,9 +1,10 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import Link from "next/link";
 import HotelCard from "./hotel-card";
 import { Hotel } from "@/types/hotel.types";
-import { ChevronDown, ArrowUpDown, Hotel as HotelIcon, RotateCcw, Loader2, SlidersHorizontal } from "lucide-react";
+import { ChevronDown, ArrowUpDown, Hotel as HotelIcon, RotateCcw, Loader2, SlidersHorizontal, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 interface HotelGridProps {
@@ -35,33 +36,59 @@ export default function HotelGrid({
 
     const showLoader = isFiltering || isSortLoading;
 
-    // Sorting logic
+    // Sorting logic - Distributes sponsored listings throughout the feed (not rigidly pinned to top four)
     const sortedHotels = useMemo(() => {
         const list = [...hotels];
+
         switch (sortBy) {
-            case "price_asc":
+            case "price_asc": {
                 return list.sort((a, b) => {
                     const priceA = parseFloat(a.starting_price_per_night || "0");
                     const priceB = parseFloat(b.starting_price_per_night || "0");
                     return priceA - priceB;
                 });
-            case "price_desc":
+            }
+            case "price_desc": {
                 return list.sort((a, b) => {
                     const priceA = parseFloat(a.starting_price_per_night || "0");
                     const priceB = parseFloat(b.starting_price_per_night || "0");
                     return priceB - priceA;
                 });
+            }
             case "stars_desc":
                 return list.sort((a, b) => (b.star_rating || 0) - (a.star_rating || 0));
             case "name_asc":
                 return list.sort((a, b) => a.name.localeCompare(b.name));
             case "recommended":
-            default:
-                return list.sort((a, b) => {
+            default: {
+                const sponsored = list.filter((h) => Boolean(h.is_sponsored));
+                const organic = list.filter((h) => !h.is_sponsored);
+
+                organic.sort((a, b) => {
                     if (a.is_featured && !b.is_featured) return -1;
                     if (!a.is_featured && b.is_featured) return 1;
                     return (b.star_rating || 0) - (a.star_rating || 0);
                 });
+
+                if (!sponsored.length) return organic;
+
+                // Distribute sponsored stays throughout the feed (e.g. index 1, 4, 7...)
+                const result: Hotel[] = [];
+                let sIdx = 0;
+                let oIdx = 0;
+                const step = 3;
+
+                while (oIdx < organic.length || sIdx < sponsored.length) {
+                    if (sIdx < sponsored.length && (result.length % step === 1 || oIdx >= organic.length)) {
+                        result.push(sponsored[sIdx++]);
+                    } else if (oIdx < organic.length) {
+                        result.push(organic[oIdx++]);
+                    } else if (sIdx < sponsored.length) {
+                        result.push(sponsored[sIdx++]);
+                    }
+                }
+                return result;
+            }
         }
     }, [hotels, sortBy]);
 
@@ -98,6 +125,15 @@ export default function HotelGrid({
                 </div>
 
                 <div className="flex items-center gap-2">
+                    {/* Maps Button (Left side of Recommended sort) */}
+                    <Link
+                        href="/localmaps"
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-800 shadow-xs hover:bg-slate-50 hover:border-slate-300 transition-all cursor-pointer group"
+                    >
+                        <MapPin size={13} className="text-[#312E81] group-hover:scale-110 transition-transform" />
+                        <span>Maps</span>
+                    </Link>
+
                     {onOpenFilter && (
                         <button
                             type="button"

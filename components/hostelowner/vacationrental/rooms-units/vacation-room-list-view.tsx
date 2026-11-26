@@ -1,0 +1,615 @@
+"use client";
+
+import { useState } from "react";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/select";
+import {
+    BedDouble,
+    Users,
+    Pencil,
+    Trash2,
+    Plus,
+    Search,
+    X,
+    Palmtree,
+    Coffee,
+    Wind,
+    ShieldCheck,
+    Maximize2,
+    ImageIcon,
+    CheckCircle2,
+    RefreshCw,
+    TrendingUp,
+    Loader2,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+
+export interface VacationRoomListItem {
+    id: string | number;
+    propertyId: string;
+    propertyName: string;
+    propertyLocation?: string;
+    propertySlug?: string;
+    name: string;
+    category: string;
+    categoryDisplay?: string;
+    bedType: string;
+    bedTypeDisplay?: string;
+    maxAdults: number;
+    maxChildren: number;
+    maxOccupancy: number;
+    basePricePerNight: number;
+    weekendPricePerNight?: number | null;
+    taxPercentage?: number;
+    totalRooms: number;
+    roomsAvailable: number;
+    roomSizeSqft?: number | null;
+    hasBalcony?: boolean;
+    hasView?: boolean;
+    includesBreakfast?: boolean;
+    isRefundable?: boolean;
+    isAvailable: boolean;
+    description?: string;
+    features?: string[];
+    images?: Array<{
+        id: number;
+        image: string;
+        altText?: string;
+        isPrimary?: boolean;
+    }>;
+    coverImage?: string;
+    raw?: any;
+}
+
+interface VacationRoomListViewProps {
+    rooms: VacationRoomListItem[];
+    properties: Array<{ id: string; name: string }>;
+    selectedPropertyId: string;
+    onSelectProperty: (propertyId: string) => void;
+    onAddRoom: () => void;
+    onEditRoom: (room: VacationRoomListItem) => void;
+    onDeleteRoom: (room: VacationRoomListItem) => void;
+    onToggleAvailability?: (room: VacationRoomListItem) => void;
+    togglingRoomId?: string | number | null;
+    onToggleBreakfast?: (room: VacationRoomListItem) => void;
+    togglingBreakfastId?: string | number | null;
+    isLoading?: boolean;
+    onRefresh?: () => void;
+    isRefetching?: boolean;
+}
+
+export default function VacationRoomListView({
+    rooms,
+    properties,
+    selectedPropertyId,
+    onSelectProperty,
+    onAddRoom,
+    onEditRoom,
+    onDeleteRoom,
+    onToggleAvailability,
+    togglingRoomId,
+    onToggleBreakfast,
+    togglingBreakfastId,
+    isLoading = false,
+    onRefresh,
+    isRefetching = false,
+}: VacationRoomListViewProps) {
+    const [searchQuery, setSearchQuery] = useState("");
+    const [selectedCategory, setSelectedCategory] = useState<string>("all");
+    const [selectedBedType, setSelectedBedType] = useState<string>("all");
+    const [availabilityFilter, setAvailabilityFilter] = useState<"all" | "available" | "unavailable">("all");
+
+    // Filter rooms based on controls
+    const filteredRooms = rooms.filter((r) => {
+        if (selectedPropertyId !== "all" && r.propertyId !== selectedPropertyId) {
+            return false;
+        }
+
+        if (searchQuery.trim()) {
+            const query = searchQuery.toLowerCase();
+            const nameMatch = r.name.toLowerCase().includes(query);
+            const propMatch = r.propertyName.toLowerCase().includes(query);
+            const catMatch = (r.categoryDisplay || r.category || "").toLowerCase().includes(query);
+            const bedMatch = (r.bedTypeDisplay || r.bedType || "").toLowerCase().includes(query);
+            if (!nameMatch && !propMatch && !catMatch && !bedMatch) return false;
+        }
+
+        if (selectedCategory !== "all" && r.category !== selectedCategory) {
+            return false;
+        }
+
+        if (selectedBedType !== "all" && r.bedType !== selectedBedType) {
+            return false;
+        }
+
+        if (availabilityFilter === "available" && !r.isAvailable) return false;
+        if (availabilityFilter === "unavailable" && r.isAvailable) return false;
+
+        return true;
+    });
+
+    // KPI Metrics calculation
+    const totalCategoriesCount = filteredRooms.length;
+    const totalInventoryUnits = filteredRooms.reduce((acc, r) => acc + (r.totalRooms || 1), 0);
+    const totalAvailableUnits = filteredRooms.reduce(
+        (acc, r) => acc + (r.isAvailable ? (r.roomsAvailable ?? r.totalRooms ?? 1) : 0),
+        0
+    );
+    const avgDailyRate =
+        filteredRooms.length > 0
+            ? Math.round(filteredRooms.reduce((sum, r) => sum + r.basePricePerNight, 0) / filteredRooms.length)
+            : 0;
+    const totalGuestCapacity = filteredRooms.reduce(
+        (sum, r) => sum + (r.maxOccupancy || r.maxAdults) * (r.totalRooms || 1),
+        0
+    );
+
+    return (
+        <div className="space-y-6">
+            {/* Compact KPI Stats Bar */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+                <Card className="border border-border/70 rounded-md bg-card shadow-2xs">
+                    <CardContent className="p-3 sm:p-3.5 flex items-center justify-between">
+                        <div className="space-y-0.5 min-w-0">
+                            <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider truncate">
+                                Room Variants
+                            </p>
+                            <p className="text-lg sm:text-xl font-bold tracking-tight text-[#312E81] dark:text-indigo-400 tabular-nums leading-none">
+                                {totalCategoriesCount}
+                            </p>
+                            <p className="text-[10px] text-muted-foreground/80 truncate">Configured categories</p>
+                        </div>
+                        <div className="w-8 h-8 rounded-md bg-indigo-50 text-[#312E81] dark:bg-indigo-950/70 dark:text-indigo-300 flex items-center justify-center shrink-0">
+                            <BedDouble size={15} />
+                        </div>
+                    </CardContent>
+                </Card>
+
+                <Card className="border border-border/70 rounded-md bg-card shadow-2xs">
+                    <CardContent className="p-3 sm:p-3.5 flex items-center justify-between">
+                        <div className="space-y-0.5 min-w-0">
+                            <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider truncate">
+                                Inventory Units
+                            </p>
+                            <p className="text-lg sm:text-xl font-bold tracking-tight text-foreground tabular-nums leading-none">
+                                {totalInventoryUnits}
+                            </p>
+                            <p className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium truncate">
+                                {totalAvailableUnits} available
+                            </p>
+                        </div>
+                        <div className="w-8 h-8 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                            <CheckCircle2 size={15} />
+                        </div>
+                    </CardContent>
+                </Card>
+
+                <Card className="border border-border/70 rounded-md bg-card shadow-2xs">
+                    <CardContent className="p-3 sm:p-3.5 flex items-center justify-between">
+                        <div className="space-y-0.5 min-w-0">
+                            <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider truncate">
+                                Avg Nightly Rate
+                            </p>
+                            <p className="text-lg sm:text-xl font-bold tracking-tight text-amber-600 dark:text-amber-400 tabular-nums leading-none">
+                                ₹{avgDailyRate.toLocaleString("en-IN")}
+                            </p>
+                            <p className="text-[10px] text-muted-foreground/80 truncate">Portfolio ADR</p>
+                        </div>
+                        <div className="w-8 h-8 rounded-md bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                            <TrendingUp size={15} />
+                        </div>
+                    </CardContent>
+                </Card>
+
+                <Card className="border border-border/70 rounded-md bg-card shadow-2xs">
+                    <CardContent className="p-3 sm:p-3.5 flex items-center justify-between">
+                        <div className="space-y-0.5 min-w-0">
+                            <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider truncate">
+                                Total Capacity
+                            </p>
+                            <p className="text-lg sm:text-xl font-bold tracking-tight text-blue-600 dark:text-blue-400 tabular-nums leading-none">
+                                {totalGuestCapacity}
+                            </p>
+                            <p className="text-[10px] text-muted-foreground/80 truncate">Max guests</p>
+                        </div>
+                        <div className="w-8 h-8 rounded-md bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                            <Users size={15} />
+                        </div>
+                    </CardContent>
+                </Card>
+            </div>
+
+            {/* Filter and Control Bar */}
+            <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 p-4 rounded-xl bg-card border border-border/70 shadow-2xs">
+                {/* Left: Property Selector & Search */}
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1">
+                    <div className="w-full sm:w-[240px]">
+                        <Select value={selectedPropertyId} onValueChange={onSelectProperty}>
+                            <SelectTrigger className="h-9 text-xs bg-background font-medium">
+                                <SelectValue placeholder="All Vacation Rentals" />
+                            </SelectTrigger>
+                            <SelectContent className="max-h-60">
+                                <SelectItem value="all">
+                                    All Vacation Rentals ({properties.length})
+                                </SelectItem>
+                                {properties.map((p) => (
+                                    <SelectItem key={p.id} value={p.id}>
+                                        {p.name}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
+
+                    <div className="relative flex-1 sm:min-w-[200px]">
+                        <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                        <Input
+                            placeholder="Search unit name, bed type, category..."
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                            className="pl-9 text-xs h-9 bg-background"
+                        />
+                        {searchQuery && (
+                            <button
+                                type="button"
+                                onClick={() => setSearchQuery("")}
+                                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+                            >
+                                <X size={13} />
+                            </button>
+                        )}
+                    </div>
+                </div>
+
+                {/* Right: Filters & Add Unit Button */}
+                <div className="flex flex-wrap items-center gap-2">
+                    <Select value={selectedCategory} onValueChange={setSelectedCategory}>
+                        <SelectTrigger className="h-9 flex-1 min-w-0 sm:flex-none sm:w-[130px] text-xs bg-background">
+                            <SelectValue placeholder="Category" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="all">All Categories</SelectItem>
+                            <SelectItem value="villa">Villa</SelectItem>
+                            <SelectItem value="apartment">Apartment</SelectItem>
+                            <SelectItem value="house">House</SelectItem>
+                            <SelectItem value="cottage">Cottage</SelectItem>
+                            <SelectItem value="farmhouse">Farmhouse</SelectItem>
+                            <SelectItem value="beach_house">Beach House</SelectItem>
+                            <SelectItem value="cabin">Cabin</SelectItem>
+                            <SelectItem value="penthouse">Penthouse</SelectItem>
+                            <SelectItem value="studio">Studio</SelectItem>
+                        </SelectContent>
+                    </Select>
+
+                    <Select value={selectedBedType} onValueChange={setSelectedBedType}>
+                        <SelectTrigger className="h-9 flex-1 min-w-0 sm:flex-none sm:w-[120px] text-xs bg-background">
+                            <SelectValue placeholder="Bed Type" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="all">All Beds</SelectItem>
+                            <SelectItem value="king">King Bed</SelectItem>
+                            <SelectItem value="queen">Queen Bed</SelectItem>
+                            <SelectItem value="twin">Twin Beds</SelectItem>
+                            <SelectItem value="double">Double Beds</SelectItem>
+                        </SelectContent>
+                    </Select>
+
+                    {onRefresh && (
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={onRefresh}
+                            disabled={isRefetching}
+                            className="h-9 px-2.5 text-xs"
+                            title="Refresh units"
+                        >
+                            <RefreshCw size={13} className={isRefetching ? "animate-spin" : ""} />
+                        </Button>
+                    )}
+
+                    <Button
+                        size="sm"
+                        onClick={onAddRoom}
+                        className="h-9 bg-[#312E81] hover:bg-[#252269] text-white text-xs font-semibold gap-1.5 shadow-xs cursor-pointer"
+                    >
+                        <Plus size={14} />
+                        <span>Add Room Type</span>
+                    </Button>
+                </div>
+            </div>
+
+            {/* Room Cards Grid */}
+            {isLoading ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+                    {[1, 2, 3].map((i) => (
+                        <Card key={i} className="border border-border/75 p-4 sm:p-4.5 space-y-3.5 animate-pulse bg-card rounded-xl">
+                            <div className="flex justify-between items-center">
+                                <div className="h-5 bg-muted rounded w-24" />
+                                <div className="h-5 bg-muted rounded w-16" />
+                            </div>
+                            <div className="space-y-1.5">
+                                <div className="h-3 bg-muted rounded w-1/3" />
+                                <div className="h-4.5 bg-muted rounded w-2/3" />
+                            </div>
+                            <div className="h-9 bg-muted/60 rounded-lg" />
+                            <div className="h-4 bg-muted/40 rounded w-1/2" />
+                            <div className="pt-3 border-t border-border/60 space-y-2.5">
+                                <div className="flex justify-between">
+                                    <div className="h-4.5 bg-muted rounded w-20" />
+                                    <div className="h-4.5 bg-muted rounded w-16" />
+                                </div>
+                                <div className="h-8 bg-muted rounded" />
+                            </div>
+                        </Card>
+                    ))}
+                </div>
+            ) : filteredRooms.length === 0 ? (
+                <Card className="border border-dashed p-10 sm:p-14 text-center bg-card">
+                    <div className="max-w-md mx-auto space-y-4">
+                        <div className="w-14 h-14 rounded-2xl bg-indigo-50 text-[#312E81] dark:bg-indigo-950/70 dark:text-indigo-300 flex items-center justify-center mx-auto">
+                            <Palmtree size={28} />
+                        </div>
+                        <div className="space-y-1">
+                            <h3 className="text-base sm:text-lg font-bold text-foreground">
+                                {searchQuery || selectedCategory !== "all" || selectedBedType !== "all"
+                                    ? "No units match your filter criteria"
+                                    : "No units added yet"}
+                            </h3>
+                            <p className="text-xs text-muted-foreground">
+                                {searchQuery || selectedCategory !== "all" || selectedBedType !== "all"
+                                    ? "Try clearing your search query or selecting a different filter."
+                                    : "Configure your first unit to begin accepting guest reservations."}
+                            </p>
+                        </div>
+                        <Button
+                            size="sm"
+                            onClick={onAddRoom}
+                            className="bg-[#312E81] hover:bg-[#252269] text-white text-xs font-semibold gap-1.5 shadow-xs cursor-pointer"
+                        >
+                            <Plus size={14} />
+                            <span>Add First Unit</span>
+                        </Button>
+                    </div>
+                </Card>
+            ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+                    {filteredRooms.map((room) => {
+                        const photosCount = room.images?.length || 0;
+
+                        return (
+                            <Card
+                                key={room.id}
+                                className="p-4 sm:p-4.5 border border-border/75 bg-card rounded-xl shadow-2xs hover:shadow-md hover:border-[#312E81]/35 transition-all duration-200 flex flex-col justify-between overflow-hidden group"
+                            >
+                                <div className="space-y-3">
+                                    {/* Top Meta: Category & Photos */}
+                                    <div className="flex items-center justify-between gap-2">
+                                        <div>
+                                            {room.categoryDisplay && (
+                                                <span className="text-[10px] px-2 py-0.5 font-semibold rounded-md bg-indigo-50 text-[#312E81] dark:bg-indigo-950/50 dark:text-indigo-300 border border-indigo-100 dark:border-indigo-900/50 capitalize">
+                                                    {room.categoryDisplay}
+                                                </span>
+                                            )}
+                                        </div>
+
+                                        {photosCount > 0 && (
+                                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-medium bg-muted/60 text-muted-foreground border border-border/50 shrink-0">
+                                                <ImageIcon size={10.5} className="text-muted-foreground/80" />
+                                                <span>{photosCount} photo{photosCount === 1 ? "" : "s"}</span>
+                                            </span>
+                                        )}
+                                    </div>
+
+                                    {/* Property Context & Unit Name */}
+                                    <div className="space-y-0.5">
+                                        <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground truncate font-medium">
+                                            <Palmtree size={12} className="text-[#312E81] dark:text-indigo-400 shrink-0" />
+                                            <span className="truncate">{room.propertyName}</span>
+                                        </div>
+
+                                        <h3
+                                            className="text-[15px] sm:text-base font-bold text-foreground tracking-tight line-clamp-1 group-hover:text-[#312E81] dark:group-hover:text-indigo-400 transition-colors"
+                                            title={room.name}
+                                        >
+                                            {room.name}
+                                        </h3>
+                                    </div>
+
+                                    {/* Medium Specs Strip */}
+                                    <div className="grid grid-cols-2 gap-2 p-2 rounded-md bg-muted/30 dark:bg-slate-900/40 border border-border/60 text-[11px]">
+                                        <div className="flex items-center gap-1.5 text-slate-700 dark:text-slate-300 min-w-0">
+                                            <BedDouble size={13} className="text-[#312E81] dark:text-indigo-400 shrink-0" />
+                                            <span className="font-semibold truncate">
+                                                {room.bedTypeDisplay || "Multiple Beds"}
+                                            </span>
+                                        </div>
+                                        <div className="flex items-center gap-1.5 text-slate-700 dark:text-slate-300 min-w-0">
+                                            <Users size={13} className="text-[#312E81] dark:text-indigo-400 shrink-0" />
+                                            <span className="font-semibold truncate">
+                                                Max {room.maxOccupancy || room.maxAdults} Guests
+                                            </span>
+                                        </div>
+                                    </div>
+
+                                    {/* Features Chips */}
+                                    <div className="flex flex-wrap items-center gap-1.5 text-[10px] min-h-[20px]">
+                                        {room.hasBalcony && (
+                                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm bg-sky-500/10 text-sky-700 dark:text-sky-400 font-semibold border border-sky-500/20">
+                                                <Wind size={9.5} /> Balcony/Deck
+                                            </span>
+                                        )}
+                                        {room.roomSizeSqft && (
+                                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 font-medium border border-slate-200/80 dark:border-slate-700">
+                                                <Maximize2 size={9.5} /> {room.roomSizeSqft} sq ft
+                                            </span>
+                                        )}
+                                        {room.isRefundable && (
+                                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 font-semibold border border-emerald-500/20">
+                                                <ShieldCheck size={9.5} /> Refundable
+                                            </span>
+                                        )}
+                                    </div>
+                                </div>
+
+                                {/* Bottom Controls & Tariff Area */}
+                                <div className="mt-2.5 space-y-2.5">
+                                    {/* Quick Toggles: Availability & Breakfast */}
+                                    <div className="grid grid-cols-2 gap-2">
+                                        {/* Unit Availability Toggle */}
+                                        <div
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                if (togglingRoomId === room.id) return;
+                                                onToggleAvailability?.(room);
+                                            }}
+                                            className={cn(
+                                                "flex items-center justify-between px-2.5 py-1.5 rounded-md border text-[11px] transition-all duration-200 cursor-pointer select-none",
+                                                room.isAvailable
+                                                    ? "bg-emerald-50/70 border-emerald-200/80 text-emerald-700 dark:bg-emerald-950/40 dark:border-emerald-800/60 dark:text-emerald-300"
+                                                    : "bg-slate-50/80 border-slate-200/80 text-slate-600 dark:bg-slate-800/60 dark:border-slate-700/80 dark:text-slate-300"
+                                            )}
+                                            title={room.isAvailable ? "Click to mark as Inactive" : "Click to mark as Available"}
+                                        >
+                                            <div className="flex items-center gap-1.5 min-w-0">
+                                                <span
+                                                    className={cn(
+                                                        "w-1.5 h-1.5 rounded-full shrink-0 transition-colors",
+                                                        room.isAvailable
+                                                            ? "bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.8)]"
+                                                            : "bg-slate-400 dark:bg-slate-400"
+                                                    )}
+                                                />
+                                                <span className="font-semibold truncate">
+                                                    {room.isAvailable ? "Available" : "Inactive"}
+                                                </span>
+                                            </div>
+
+                                            <div
+                                                className={cn(
+                                                    "relative inline-flex h-4 w-7 shrink-0 cursor-pointer rounded-full border transition-colors duration-200 ease-in-out",
+                                                    room.isAvailable
+                                                        ? "bg-emerald-400 border-emerald-500/40 dark:bg-emerald-500 dark:border-emerald-400/50"
+                                                        : "bg-slate-900 border-slate-900 dark:bg-slate-700 dark:border-slate-600"
+                                                )}
+                                                aria-label={`Toggle availability for ${room.name}`}
+                                            >
+                                                <span
+                                                    style={{ backgroundColor: "#ffffff" }}
+                                                    className={cn(
+                                                        "pointer-events-none inline-block h-3 w-3 transform rounded-full shadow-xs ring-0 transition-transform duration-200 ease-in-out",
+                                                        room.isAvailable ? "translate-x-3" : "translate-x-0"
+                                                    )}
+                                                />
+                                            </div>
+                                        </div>
+
+                                        {/* Breakfast Toggle */}
+                                        <div
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                if (togglingBreakfastId === room.id) return;
+                                                onToggleBreakfast?.(room);
+                                            }}
+                                            className={cn(
+                                                "flex items-center justify-between px-2.5 py-1.5 rounded-md border text-[11px] transition-all duration-200 cursor-pointer select-none",
+                                                room.includesBreakfast
+                                                    ? "bg-amber-50/70 border-amber-200/80 text-amber-700 dark:bg-amber-950/40 dark:border-amber-800/60 dark:text-amber-300"
+                                                    : "bg-slate-50/80 border-slate-200/80 text-slate-600 dark:bg-slate-800/60 dark:border-slate-700/80 dark:text-slate-300"
+                                            )}
+                                            title={room.includesBreakfast ? "Breakfast is included (Click to toggle)" : "Breakfast is excluded (Click to toggle)"}
+                                        >
+                                            <div className="flex items-center gap-1.5 min-w-0">
+                                                <Coffee
+                                                    size={12.5}
+                                                    className={cn(
+                                                        "shrink-0",
+                                                        room.includesBreakfast
+                                                            ? "text-amber-500 dark:text-amber-400"
+                                                            : "text-slate-400 dark:text-slate-400"
+                                                    )}
+                                                />
+                                                <span className="font-semibold truncate">
+                                                    {room.includesBreakfast ? "Breakfast" : "No Breakfast"}
+                                                </span>
+                                            </div>
+
+                                            <div
+                                                className={cn(
+                                                    "relative inline-flex h-4 w-7 shrink-0 cursor-pointer rounded-full border transition-colors duration-200 ease-in-out",
+                                                    room.includesBreakfast
+                                                        ? "bg-amber-400 border-amber-500/40 dark:bg-amber-500 dark:border-amber-400/50"
+                                                        : "bg-slate-900 border-slate-900 dark:bg-slate-700 dark:border-slate-600"
+                                                )}
+                                                aria-label={`Toggle breakfast for ${room.name}`}
+                                            >
+                                                <span
+                                                    style={{ backgroundColor: "#ffffff" }}
+                                                    className={cn(
+                                                        "pointer-events-none inline-block h-3 w-3 transform rounded-full shadow-xs ring-0 transition-transform duration-200 ease-in-out",
+                                                        room.includesBreakfast ? "translate-x-3" : "translate-x-0"
+                                                    )}
+                                                />
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {/* Line BELOW the breakfast and availability toggles */}
+                                    <div className="border-t border-border/60 pt-2.5">
+                                        <div className="flex items-end justify-between">
+                                            <div>
+                                                <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground block">
+                                                    Nightly Tariff
+                                                </span>
+                                                <div className="flex items-baseline gap-1 mt-0.5">
+                                                    <span className="text-base sm:text-lg font-extrabold text-[#312E81] dark:text-indigo-400 tabular-nums">
+                                                        ₹{room.basePricePerNight.toLocaleString("en-IN")}
+                                                    </span>
+                                                    <span className="text-[11px] text-muted-foreground font-normal">
+                                                        / night
+                                                    </span>
+                                                </div>
+                                                <div className="text-[10px] text-muted-foreground mt-0.5 font-medium">
+                                                    {room.totalRooms} {room.totalRooms === 1 ? "unit" : "units"} • <span className="text-emerald-600 dark:text-emerald-400 font-semibold">{room.roomsAvailable} avail</span>
+                                                </div>
+                                            </div>
+
+                                            <div className="flex items-center gap-1.5 pb-0.5">
+                                                <Button
+                                                    size="icon"
+                                                    onClick={() => onEditRoom(room)}
+                                                    className="w-8 h-8 rounded-md bg-indigo-50 hover:bg-[#312E81] text-[#312E81] hover:text-white dark:bg-indigo-950/50 dark:hover:bg-indigo-600 dark:text-indigo-300 dark:hover:text-white border border-indigo-200/80 dark:border-indigo-800/60 cursor-pointer flex items-center justify-center transition-all duration-200 shadow-2xs group/btn"
+                                                    title="Edit Unit Details"
+                                                    aria-label={`Edit ${room.name}`}
+                                                >
+                                                    <Pencil size={13} className="transition-transform group-hover/btn:scale-110" />
+                                                </Button>
+
+                                                <Button
+                                                    size="icon"
+                                                    onClick={() => onDeleteRoom(room)}
+                                                    className="w-8 h-8 rounded-md text-rose-600 dark:text-rose-400 bg-rose-50 hover:bg-rose-600 hover:text-white dark:bg-rose-950/40 dark:hover:bg-rose-600 dark:hover:text-white border border-rose-200/80 dark:border-rose-900/60 cursor-pointer flex items-center justify-center transition-all duration-200 shadow-2xs group/btn"
+                                                    title="Delete Unit"
+                                                    aria-label={`Delete ${room.name}`}
+                                                >
+                                                    <Trash2 size={13} className="transition-transform group-hover/btn:scale-110" />
+                                                </Button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </Card>
+                        );
+                    })}
+                </div>
+            )}
+        </div>
+    );
+}

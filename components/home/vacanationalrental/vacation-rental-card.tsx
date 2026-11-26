@@ -22,7 +22,7 @@ import {
 import type { VacationRental } from "@/types/vacationrental.types";
 import { isExternalImage } from "@/lib/utils";
 import { toast } from "sonner";
-import { CustomStarIcon, CustomLightningBoltIcon, CustomPetIcon } from "@/components/ui/custom-icons";
+import { CustomStarIcon } from "@/components/ui/custom-icons";
 
 interface VacationRentalCardProps {
     readonly rental: VacationRental;
@@ -134,9 +134,9 @@ export default function VacationRentalCard({ rental }: VacationRentalCardProps) 
                 )}
             </div>
 
-            {/* 2. CARD CONTENT */}
-            <div className="p-4 flex-1 flex flex-col justify-between gap-3">
-                <div className="space-y-1.5">
+            {/* 2. CARD CONTENT (Maintains Consistent Card Height Without Shrinking) */}
+            <div className="p-4 flex-1 flex flex-col justify-between gap-3 min-h-[195px]">
+                <div className="space-y-2">
                     {/* Location & Rating Header */}
                     <div className="flex items-center justify-between text-xs text-slate-500 h-5">
                         <div className="flex items-center gap-1 font-medium text-slate-600 truncate max-w-[200px]">
@@ -155,54 +155,35 @@ export default function VacationRentalCard({ rental }: VacationRentalCardProps) 
                     </div>
 
                     {/* Title */}
-                    <Link href={`/vacanationalrental/${rental.slug}/`} className="block">
+                    <Link href={`/vacanationalrental/${rental.slug}/`} className="block pt-0.5">
                         <h3 className="font-bold text-slate-900 text-base leading-snug group-hover:text-indigo-950 transition-colors truncate">
                             {rental.title}
                         </h3>
                     </Link>
 
-                    {/* Tagline / Subtitle */}
-                    <p className="text-xs text-slate-500 truncate italic h-4">
-                        {rental.tagline ? `"${rental.tagline}"` : "\u00A0"}
-                    </p>
-
-                    {/* Space Breakdown Badges (Guaranteed Single Line, No Wrapping) */}
-                    <div className="flex items-center gap-2 text-[11px] text-slate-600 font-medium whitespace-nowrap overflow-hidden h-5">
-                        <span className="inline-flex items-center gap-1 shrink-0">
-                            <Users size={12} className="text-slate-400" />
-                            {rental.max_guests} Guests
+                    {/* Space Breakdown Badges (Guaranteed Single Line, No Wrapping - Crisp & Bright Bed Spec) */}
+                    <div className="flex items-center gap-2.5 text-xs text-slate-700 font-medium whitespace-nowrap overflow-hidden h-5 pt-0.5">
+                        <span className="inline-flex items-center gap-1.5 shrink-0">
+                            <Users size={13} className="text-slate-600" />
+                            <span>{rental.max_guests} Guests</span>
                         </span>
                         <span className="text-slate-300">•</span>
-                        <span className="inline-flex items-center gap-1 shrink-0">
-                            <Bed size={12} className="text-slate-400" />
-                            {rental.bedrooms} Bed{rental.bedrooms > 1 ? "s" : ""}
+                        <span className="inline-flex items-center gap-1.5 shrink-0 font-semibold text-slate-900">
+                            <Bed size={13.5} className="text-[#1E1B4B]" />
+                            <span>{rental.bedrooms} Bed{rental.bedrooms > 1 ? "s" : ""}</span>
                         </span>
                         <span className="text-slate-300">•</span>
-                        <span className="inline-flex items-center gap-1 shrink-0">
-                            <Bath size={12} className="text-slate-400" />
-                            {rental.bathrooms} Bath{rental.bathrooms > 1 ? "s" : ""}
+                        <span className="inline-flex items-center gap-1.5 shrink-0">
+                            <Bath size={13} className="text-slate-600" />
+                            <span>{rental.bathrooms} Bath{rental.bathrooms > 1 ? "s" : ""}</span>
                         </span>
                     </div>
 
-                    {/* Property Terms (Villa, Farmhouse, Instant Book, Pet-Friendly) - Fixed Height Row */}
+                    {/* Property Terms (Rental Type Only) - Fixed Height Row */}
                     <div className="flex items-center gap-1.5 flex-wrap h-6 overflow-hidden">
                         <span className="inline-flex items-center px-2 py-0.5 rounded-xs text-[10px] font-semibold tracking-wider uppercase bg-slate-100 text-slate-700 border border-slate-200/90 shadow-2xs shrink-0">
                             {categoryLabel}
                         </span>
-
-                        {rental.instant_book && (
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-xs text-[10px] font-bold tracking-wider uppercase bg-amber-50 text-amber-900 border border-amber-300/80 shadow-2xs shrink-0">
-                                <CustomLightningBoltIcon className="w-3.5 h-3.5 shrink-0" fill="#070707" />
-                                Instant Book
-                            </span>
-                        )}
-
-                        {rental.allows_pets && (
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-xs text-[10px] font-semibold tracking-wider uppercase bg-emerald-50 text-emerald-800 border border-emerald-200/70 shadow-2xs shrink-0">
-                                <CustomPetIcon className="w-3.5 h-3.5 shrink-0" stroke="#070707" />
-                                Pet-Friendly
-                            </span>
-                        )}
                     </div>
                 </div>
 

@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
 
-export default function HotelBookingPage() {
-    redirect("/hotel?tab=bookings");
+export default function LegacyHotelBookingPage() {
+    redirect("/hotel/bookings");
 }

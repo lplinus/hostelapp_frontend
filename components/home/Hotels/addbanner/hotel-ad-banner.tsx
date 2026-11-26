@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Sparkles, ChevronLeft, ChevronRight, MapPin, Star, ArrowRight, ShieldCheck } from "lucide-react";
 import { getActiveSponsoredAds, trackAdImpression, trackAdClick } from "@/services/adsense.service";
 import type { AdCampaignItem } from "@/types/adsense.types";
@@ -10,12 +11,15 @@ import { isExternalImage } from "@/lib/utils";
 
 interface HotelAdBannerProps {
     readonly activeCity?: string;
+    readonly searchId?: string;
     readonly onSponsoredLoaded?: (campaigns: AdCampaignItem[]) => void;
 }
 
-export default function HotelAdBanner({ activeCity, onSponsoredLoaded }: HotelAdBannerProps) {
+export default function HotelAdBanner({ activeCity, searchId, onSponsoredLoaded }: HotelAdBannerProps) {
+    const router = useRouter();
     const [campaigns, setCampaigns] = useState<AdCampaignItem[]>([]);
     const [currentIndex, setCurrentIndex] = useState(0);
+    const [bgImageIndex, setBgImageIndex] = useState(0);
     const [isHovered, setIsHovered] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
     const trackedImpressions = useRef<Set<string | number>>(new Set());
@@ -29,7 +33,8 @@ export default function HotelAdBanner({ activeCity, onSponsoredLoaded }: HotelAd
                 const ads = await getActiveSponsoredAds({
                     property_type: "hotel",
                     city: activeCity?.trim() || undefined,
-                    limit: 10,
+                    limit: 4,
+                    search_id: searchId,
                 });
                 if (!isMounted) return;
                 setCampaigns(ads);
@@ -61,13 +66,36 @@ export default function HotelAdBanner({ activeCity, onSponsoredLoaded }: HotelAd
         return () => clearInterval(interval);
     }, [campaigns.length, isHovered]);
 
-    // ── Real-time Impression Tracking ──────────────────────────────────────
     const activeCampaign = campaigns[currentIndex];
+
+    // Collect all background images for the active property
+    const activeImages = useMemo(() => {
+        if (!activeCampaign) return [];
+        const imgs = (activeCampaign.property_images && activeCampaign.property_images.length > 0)
+            ? activeCampaign.property_images
+            : [activeCampaign.banner_image_url || activeCampaign.property_image_url].filter(Boolean) as string[];
+        return imgs;
+    }, [activeCampaign]);
+
+    // Reset rotation on campaign slide switch
+    useEffect(() => {
+        setBgImageIndex(0);
+    }, [currentIndex]);
+
+    // Smooth rotational images in the background frame (every 3.5 seconds)
+    useEffect(() => {
+        if (activeImages.length <= 1 || isHovered) return;
+        const timer = setInterval(() => {
+            setBgImageIndex((prev) => (prev + 1) % activeImages.length);
+        }, 3500);
+        return () => clearInterval(timer);
+    }, [activeImages.length, isHovered]);
+
     useEffect(() => {
         if (!activeCampaign) return;
         if (!trackedImpressions.current.has(activeCampaign.id)) {
             trackedImpressions.current.add(activeCampaign.id);
-            trackAdImpression(activeCampaign.id).catch(() => {});
+            trackAdImpression(activeCampaign.id).catch(() => { });
         }
     }, [activeCampaign]);
 
@@ -80,7 +108,17 @@ export default function HotelAdBanner({ activeCity, onSponsoredLoaded }: HotelAd
     }, [campaigns.length]);
 
     const handleClickAd = (campaign: AdCampaignItem) => {
-        trackAdClick(campaign.id).catch(() => {});
+        trackAdClick(campaign.id).catch(() => { });
+    };
+
+    const handleBannerClick = (e: React.MouseEvent) => {
+        const target = e.target as HTMLElement;
+        // Skip navigation if clicking carousel controls
+        if (target.closest("[data-carousel-control='true']")) {
+            return;
+        }
+        handleClickAd(activeCampaign);
+        router.push(targetUrl);
     };
 
     if (isLoading) {
@@ -96,81 +134,107 @@ export default function HotelAdBanner({ activeCity, onSponsoredLoaded }: HotelAd
     }
 
     const currentSlug = activeCampaign.target_property_slug || activeCampaign.hotel;
-    const targetUrl = activeCampaign.destination_url || (currentSlug ? `/home/hotels/${currentSlug}` : "#");
-    const bannerImg = activeCampaign.banner_image_url || activeCampaign.property_image_url;
+    const targetUrl = activeCampaign.destination_url || (currentSlug ? `/hotels/${currentSlug}` : "#");
+    const currentBgImg = activeImages[bgImageIndex] || activeCampaign.banner_image_url || activeCampaign.property_image_url;
     const priceFormatted = activeCampaign.target_property_price
         ? `₹${Number(activeCampaign.target_property_price).toLocaleString("en-IN")}`
         : null;
 
     return (
         <section
-            className="w-full max-w-7xl mx-auto px-4 sm:px-6 pt-4 pb-2"
+            className="w-full max-w-7xl mx-auto px-4 sm:px-6 pt-5 pb-3"
             onMouseEnter={() => setIsHovered(true)}
             onMouseLeave={() => setIsHovered(false)}
             aria-label="Sponsored Hotel Promotions"
         >
-            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#0F172A] via-[#1E1B4B] to-[#312E81] border border-indigo-950/40 shadow-md text-white group">
-                {/* Background Artwork / Photo */}
-                {bannerImg && (
-                    <div className="absolute inset-0 z-0 opacity-40 mix-blend-overlay scale-105 group-hover:scale-100 transition-transform duration-700 ease-out">
-                        <Image
-                            src={bannerImg}
-                            alt={activeCampaign.target_property_title || activeCampaign.campaign_name}
-                            fill
-                            priority
-                            unoptimized={isExternalImage(bannerImg)}
-                            className="object-cover object-center"
-                        />
-                        <div className="absolute inset-0 bg-gradient-to-r from-[#0F172A] via-[#0F172A]/85 to-transparent" />
-                    </div>
-                )}
+            <div
+                onClick={handleBannerClick}
+                className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#0F172A] via-[#1E1B4B] to-[#1E1B4B] border border-indigo-950/60 shadow-md text-white group cursor-pointer transition-all hover:shadow-lg"
+            >
+                {/* Content Container: Flex row with Clear Photo Card on left + Details on right */}
+                <div className="relative z-10 w-full p-3 sm:p-4 md:p-5 flex flex-col md:flex-row items-center gap-4 sm:gap-5 md:gap-6">
+                    {/* 1. Clear Dedicated Photo Card (Like normal card, 100% clear, No zoom on hover) */}
+                    <div className="relative w-full md:w-[240px] lg:w-[280px] h-44 sm:h-48 md:h-[155px] rounded-xl overflow-hidden shrink-0 shadow-md border border-white/10 bg-slate-900">
+                        {currentBgImg ? (
+                            <Image
+                                key={currentBgImg}
+                                src={currentBgImg}
+                                alt={activeCampaign.target_property_title || activeCampaign.campaign_name}
+                                fill
+                                priority
+                                unoptimized={isExternalImage(currentBgImg)}
+                                className="object-cover object-center transition-opacity duration-500"
+                            />
+                        ) : (
+                            <div className="w-full h-full flex items-center justify-center bg-slate-900 text-slate-400">
+                                <span className="text-xs">Featured Stay</span>
+                            </div>
+                        )}
 
-                {/* Content Container */}
-                <div className="relative z-10 px-5 sm:px-8 py-4 sm:py-5 md:py-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-                    {/* Left Details */}
-                    <div className="space-y-1.5 max-w-2xl">
-                        <div className="flex items-center gap-2 flex-wrap">
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold tracking-wide uppercase bg-gradient-to-r from-amber-400 to-amber-500 text-slate-950 shadow-xs">
-                                <Sparkles size={11} className="text-slate-950" /> Featured Hotel Partner
+                        {/* Badges on the Photo Card */}
+                        <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5 z-10 pointer-events-none">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold tracking-wide uppercase bg-amber-500 text-slate-950 shadow-xs">
+                                <Sparkles size={10} className="fill-slate-950 text-slate-950" /> Featured
                             </span>
-                            {activeCampaign.target_property_city && (
-                                <span className="inline-flex items-center gap-1 text-[11px] text-slate-300 bg-white/10 backdrop-blur-xs px-2 py-0.5 rounded-full border border-white/10">
-                                    <MapPin size={10} className="text-amber-400" />
-                                    {activeCampaign.target_property_city}
-                                </span>
-                            )}
                             {activeCampaign.target_property_rating && (
-                                <span className="inline-flex items-center gap-1 text-[11px] text-amber-300 bg-amber-500/10 px-2 py-0.5 rounded-full border border-amber-500/20">
-                                    <Star size={10} className="fill-amber-400 text-amber-400" />
-                                    {activeCampaign.target_property_rating.toFixed(1)}
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[10px] font-bold bg-white/95 text-slate-900 backdrop-blur-md border border-white/80 shadow-xs">
+                                    <Star size={10} className="fill-[#070707] text-[#070707]" />
+                                    <span>{activeCampaign.target_property_rating.toFixed(1)}</span>
                                 </span>
                             )}
                         </div>
 
-                        <h3 className="text-base sm:text-lg md:text-xl font-extrabold tracking-tight text-white line-clamp-1">
-                            {activeCampaign.target_property_title || activeCampaign.campaign_name}
-                        </h3>
-
-                        <p className="text-xs text-slate-300 line-clamp-1 flex items-center gap-2">
-                            <span>{activeCampaign.target_property_address || "Exclusive verified stay with premium amenities & prime location."}</span>
-                            {priceFormatted && (
-                                <span className="text-white font-semibold">
-                                    Starts at <span className="text-amber-400 font-bold">{priceFormatted}</span>/night
+                        {activeImages.length > 1 && (
+                            <div className="absolute bottom-2 right-2 z-10 pointer-events-none">
+                                <span className="text-[10px] text-white/90 font-medium px-2 py-0.5 rounded-md bg-black/60 backdrop-blur-xs border border-white/10">
+                                    {bgImageIndex + 1}/{activeImages.length}
                                 </span>
-                            )}
-                        </p>
+                            </div>
+                        )}
                     </div>
 
-                    {/* Right Action */}
-                    <div className="shrink-0 flex items-center gap-3 w-full sm:w-auto justify-between md:justify-end pt-1 md:pt-0">
-                        <Link
-                            href={targetUrl}
-                            onClick={() => handleClickAd(activeCampaign)}
-                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-slate-950 bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 active:scale-95 transition-all shadow-md cursor-pointer"
-                        >
-                            <span>Explore Stays</span>
-                            <ArrowRight size={13} />
-                        </Link>
+                    {/* 2. Property Details & Pricing */}
+                    <div className="flex-1 min-w-0 flex flex-col justify-between py-1 w-full gap-3">
+                        <div className="space-y-1.5">
+                            <div className="flex items-center gap-2 flex-wrap">
+                                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-400">
+                                    Featured Hotel Partner
+                                </span>
+                                {activeCampaign.target_property_city && (
+                                    <span className="inline-flex items-center gap-1 text-[11px] text-slate-300 bg-white/10 backdrop-blur-xs px-2.5 py-0.5 rounded-full border border-white/10">
+                                        <MapPin size={10} className="text-amber-400" />
+                                        {activeCampaign.target_property_city}
+                                    </span>
+                                )}
+                            </div>
+
+                            <h3 className="text-lg sm:text-xl md:text-2xl font-extrabold tracking-tight text-white line-clamp-1">
+                                {activeCampaign.target_property_title || activeCampaign.campaign_name}
+                            </h3>
+
+                            <p className="text-xs sm:text-sm text-slate-300 line-clamp-1 flex items-center gap-2">
+                                <span className="truncate">{activeCampaign.target_property_address || "Exclusive verified stay with premium amenities & prime location."}</span>
+                            </p>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-4 pt-1 flex-wrap sm:flex-nowrap border-t border-white/10 sm:border-0">
+                            <div>
+                                {priceFormatted && (
+                                    <p className="text-xs text-slate-400">
+                                        Starts at <span className="text-base sm:text-lg font-extrabold text-amber-400">{priceFormatted}</span>
+                                        <span className="text-xs text-slate-400"> / night</span>
+                                    </p>
+                                )}
+                            </div>
+
+                            <div
+                                data-action="explore-btn"
+                                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-slate-950 bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 transition-all shadow-md shrink-0 cursor-pointer"
+                            >
+                                <span>Explore Stays</span>
+                                <ArrowRight size={13} />
+                            </div>
+                        </div>
                     </div>
                 </div>
 
@@ -179,7 +243,11 @@ export default function HotelAdBanner({ activeCity, onSponsoredLoaded }: HotelAd
                     <>
                         <button
                             type="button"
-                            onClick={handlePrev}
+                            data-carousel-control="true"
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                handlePrev();
+                            }}
                             aria-label="Previous promotional slide"
                             className="absolute left-2 top-1/2 -translate-y-1/2 z-20 w-7 h-7 rounded-full bg-black/40 hover:bg-black/70 text-white backdrop-blur-xs flex items-center justify-center transition-all opacity-0 group-hover:opacity-100 cursor-pointer"
                         >
@@ -187,7 +255,11 @@ export default function HotelAdBanner({ activeCity, onSponsoredLoaded }: HotelAd
                         </button>
                         <button
                             type="button"
-                            onClick={handleNext}
+                            data-carousel-control="true"
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                handleNext();
+                            }}
                             aria-label="Next promotional slide"
                             className="absolute right-2 top-1/2 -translate-y-1/2 z-20 w-7 h-7 rounded-full bg-black/40 hover:bg-black/70 text-white backdrop-blur-xs flex items-center justify-center transition-all opacity-0 group-hover:opacity-100 cursor-pointer"
                         >
@@ -195,16 +267,21 @@ export default function HotelAdBanner({ activeCity, onSponsoredLoaded }: HotelAd
                         </button>
 
                         {/* Dot indicator pills */}
-                        <div className="absolute bottom-1.5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1">
+                        <div
+                            data-carousel-control="true"
+                            className="absolute bottom-1.5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1"
+                        >
                             {campaigns.map((c, i) => (
                                 <button
                                     key={c.id}
                                     type="button"
-                                    onClick={() => setCurrentIndex(i)}
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        setCurrentIndex(i);
+                                    }}
                                     aria-label={`Go to slide ${i + 1}`}
-                                    className={`h-1 rounded-full transition-all cursor-pointer ${
-                                        i === currentIndex ? "w-5 bg-amber-400" : "w-1.5 bg-white/40 hover:bg-white/70"
-                                    }`}
+                                    className={`h-1 rounded-full transition-all cursor-pointer ${i === currentIndex ? "w-5 bg-amber-400" : "w-1.5 bg-white/40 hover:bg-white/70"
+                                        }`}
                                 />
                             ))}
                         </div>

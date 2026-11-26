@@ -25,10 +25,16 @@ export default function ConditionalFooter() {
         pathname.startsWith("/hotelbooking/") ||
         pathname === "/vacanrentalbooking" ||
         pathname.startsWith("/vacanrentalbooking/") ||
+        pathname === "/vacationrental" ||
+        pathname.startsWith("/vacationrental/") ||
+        pathname === "/vacationbooking" ||
+        pathname.startsWith("/vacationbooking/") ||
         pathname === "/subscription" ||
         pathname.startsWith("/subscription/") ||
         pathname === "/settings" ||
         pathname.startsWith("/settings/") ||
+        pathname === "/ratingreview" ||
+        pathname.startsWith("/ratingreview/") ||
         pathname === "/adsense" ||
         pathname.startsWith("/adsense/") ||
         pathname === "/Aiassitance" ||
@@ -39,6 +45,8 @@ export default function ConditionalFooter() {
         pathname.startsWith("/notification/") ||
         pathname === "/help&support" ||
         pathname.startsWith("/help&support/") ||
+        pathname === "/operations" ||
+        pathname.startsWith("/operations/") ||
         pathname.startsWith("/vendordashboard") ||
         pathname.startsWith("/usermarketplace") ||
         pathname === "/login" ||
