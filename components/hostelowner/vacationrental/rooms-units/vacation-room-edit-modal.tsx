@@ -588,6 +588,7 @@ export default function VacationRoomEditModal({
                             />
                         </div>
 
+                        {!initialData && (
                         <div className="space-y-2.5">
                             <div className="flex items-center justify-between">
                                 <Label className="text-xs font-semibold">Showcase Photos</Label>
@@ -664,6 +665,7 @@ export default function VacationRoomEditModal({
                                 </span>
                             </Button>
                         </div>
+                        )}
                     </div>
 
                     <DialogFooter className="p-4 sm:p-5 border-t bg-muted/30 flex items-center justify-between sticky bottom-0 z-20">

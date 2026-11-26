@@ -164,9 +164,9 @@ export default function HotelCard({
                             </Button>
                         </div>
                         <div className="flex items-center gap-1.5">
-                            <Button
-                                size="icon"
-                                className="w-8 h-8 bg-[#312E81] text-white rounded-md border border-[#312E81] shadow-2xs cursor-pointer hover:bg-[#1E1B4B] flex items-center justify-center transition-colors"
+                            <button
+                                type="button"
+                                className="w-8 h-8 bg-[#312E81] text-white rounded-md border border-[#312E81] shadow-2xs cursor-pointer hover:!bg-black hover:!border-black hover:!text-white flex items-center justify-center transition-colors group/btn"
                                 onClick={() => {
                                     startEdit(hotel);
                                     if (typeof window !== "undefined") {
@@ -175,8 +175,8 @@ export default function HotelCard({
                                 }}
                                 title="Edit Hotel"
                             >
-                                <Pencil size={13} className="text-white" />
-                            </Button>
+                                <Pencil size={13} className="text-white group-hover/btn:text-white" />
+                            </button>
                             <Button size="icon" className="w-8 h-8 text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/30 rounded-md border border-rose-200 dark:border-rose-900 cursor-pointer flex items-center justify-center hover:bg-rose-600 hover:text-white transition-colors shrink-0" disabled={deleteMutation.isPending} onClick={() => setConfirmDeleteOpen(true)} title="Delete Hotel">
                                 <Trash2 size={13} />
                             </Button>

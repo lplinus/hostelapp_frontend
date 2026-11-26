@@ -43,7 +43,7 @@ export default function VacationRentalPropertyCard({
             {/* Cover Image */}
             <div className="relative h-48 w-full bg-slate-100 overflow-hidden">
                 {coverUrl ? (
-                    <Image src={coverUrl} alt={rental.title} fill className="object-cover" />
+                    <Image src={coverUrl} alt={rental.title} fill sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw" className="object-cover" />
                 ) : (
                     <div className="w-full h-full flex flex-col items-center justify-center text-muted-foreground gap-1 bg-slate-50">
                         <Palmtree size={32} className="opacity-40" />

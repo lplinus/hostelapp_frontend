@@ -526,6 +526,7 @@ export default function HotelBookingDashboard({ hideTopTabs = false }: HotelBook
                     <Table>
                         <TableHeader className="bg-muted/40">
                             <TableRow className="hover:bg-transparent">
+                                <TableHead className="font-semibold text-xs text-foreground py-3.5 w-14">S.No</TableHead>
                                 <TableHead className="font-semibold text-xs text-foreground py-3.5">
                                     Booking Reference
                                 </TableHead>
@@ -550,7 +551,7 @@ export default function HotelBookingDashboard({ hideTopTabs = false }: HotelBook
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {filteredBookings.map((b) => {
+                            {filteredBookings.map((b, index) => {
                                 const statusMeta = getStatusVariant(b.status);
                                 return (
                                     <TableRow
@@ -558,6 +559,9 @@ export default function HotelBookingDashboard({ hideTopTabs = false }: HotelBook
                                         className="group hover:bg-muted/30 cursor-pointer transition-colors"
                                         onClick={() => setSelectedBooking(b)}
                                     >
+                                        <TableCell className="py-3.5 text-xs font-semibold text-muted-foreground tabular-nums">
+                                            {index + 1}
+                                        </TableCell>
                                         {/* Booking Reference */}
                                         <TableCell className="py-3.5">
                                             <div className="flex flex-col gap-1">

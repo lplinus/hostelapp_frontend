@@ -1,24 +1,19 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
-    DollarSign,
-    Calendar,
     Sparkles,
     Utensils,
     Tag,
-    Clock,
     Plus,
-    CheckCircle2,
-    Trash2,
-    SlidersHorizontal,
     TrendingUp,
-    BedDouble,
     ArrowRight,
     Search,
     Edit3,
-    Hotel as HotelIcon,
+    Check,
+    RotateCcw,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -37,13 +32,27 @@ import {
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import type { Hotel, HotelRoomType } from "@/types/hotel.types";
+import {
+    getLiveMealPlans,
+    updateLiveMealPlan,
+    getLiveSeasonalMultipliers,
+    getLiveMinStayRules,
+    saveLiveMinStayRule,
+    getLivePromoCoupons,
+    createLivePromoCoupon,
+    updateDynamicPrice,
+} from "@/services/liveoperationsservices/liveoperations.service";
 
 interface HotelDynamicPricingProps {
     hotels?: Hotel[];
+    viewMode?: "full" | "dashboard" | "table" | "coupons" | "settings";
 }
 
-export default function HotelDynamicPricing({ hotels = [] }: HotelDynamicPricingProps) {
+export default function HotelDynamicPricing({ hotels = [], viewMode = "full" }: HotelDynamicPricingProps) {
+    const queryClient = useQueryClient();
     const [searchQuery, setSearchQuery] = useState("");
+    const [draftDynamicPrices, setDraftDynamicPrices] = useState<Record<number, string>>({});
+    const [savingRoomId, setSavingRoomId] = useState<number | null>(null);
 
     // 1. Hotel Room Types State & Data
     const displayedRoomTypes: HotelRoomType[] = useMemo(() => {
@@ -60,68 +69,177 @@ export default function HotelDynamicPricing({ hotels = [] }: HotelDynamicPricing
         );
     });
 
-    // 2. Meal Plans State
-    const [mealPlans, setMealPlans] = useState<Array<{ id: string; code: string; name: string; surcharge: number; active: boolean; desc: string }>>([]);
+    // 2. Meal Plans
+    const { data: mealPlans = [] } = useQuery({
+        queryKey: ["liveMealPlans"],
+        queryFn: getLiveMealPlans,
+    });
+
+    const toggleMealPlanMutation = useMutation({
+        mutationFn: ({ id, active }: { id: number | string; active: boolean }) =>
+            updateLiveMealPlan(id, { active }),
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ["liveMealPlans"] });
+            toast.info("Rate plan configuration updated.");
+        },
+        onError: () => toast.error("Failed to update meal plan."),
+    });
 
     // 3. Seasonal Surge Rules
-    const [surgeRules, setSurgeRules] = useState<Array<{ id: string; name: string; multiplier: string; dates: string; active: boolean }>>([]);
+    const { data: surgeRules = [] } = useQuery({
+        queryKey: ["liveSeasonalMultipliers", "hotel"],
+        queryFn: () => getLiveSeasonalMultipliers({ stream: "hotel" }),
+    });
 
     // 4. Minimum Stay Rules
+    const { data: minStayRules = [] } = useQuery({
+        queryKey: ["liveMinStayRules", "hotel"],
+        queryFn: () => getLiveMinStayRules({ stream: "hotel" }),
+    });
+    const activeMinStayRule = minStayRules[0];
     const [minStayDays, setMinStayDays] = useState("1");
     const [weekendMinStay, setWeekendMinStay] = useState("2");
 
+    useEffect(() => {
+        if (activeMinStayRule) {
+            setMinStayDays(String(activeMinStayRule.standard_min_nights ?? 1));
+            setWeekendMinStay(String(activeMinStayRule.weekend_min_nights ?? 2));
+        }
+    }, [activeMinStayRule]);
+
+    const saveMinStayMutation = useMutation({
+        mutationFn: (payload: { standard_min_nights: number; weekend_min_nights: number }) =>
+            saveLiveMinStayRule(activeMinStayRule?.id ?? null, {
+                stream: "hotel",
+                ...payload,
+            }),
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ["liveMinStayRules", "hotel"] });
+            toast.success("Minimum stay rule saved.");
+        },
+        onError: () => toast.error("Failed to save minimum stay rule."),
+    });
+
     // 5. Promotions / Coupons
-    const [coupons, setCoupons] = useState<Array<{ code: string; discount: string; minNights: number; active: boolean; usageCount: number }>>([]);
+    const { data: coupons = [] } = useQuery({
+        queryKey: ["livePromoCoupons", "hotel"],
+        queryFn: () => getLivePromoCoupons({ stream: "hotel" }),
+    });
 
     const [newCouponCode, setNewCouponCode] = useState("");
     const [newCouponDiscount, setNewCouponDiscount] = useState("");
+
+    const createCouponMutation = useMutation({
+        mutationFn: (payload: { code: string; discount: string; min_nights: number }) =>
+            createLivePromoCoupon({ stream: "hotel", active: true, ...payload }),
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ["livePromoCoupons", "hotel"] });
+            setNewCouponCode("");
+            setNewCouponDiscount("");
+            toast.success("New promotional coupon activated!");
+        },
+        onError: () => toast.error("Failed to create promotional coupon."),
+    });
 
     const handleAddCoupon = () => {
         if (!newCouponCode.trim() || !newCouponDiscount.trim()) {
             toast.error("Please enter a coupon code and discount percentage/amount.");
             return;
         }
-        setCoupons((prev) => [
-            ...prev,
-            {
-                code: newCouponCode.toUpperCase().trim(),
-                discount: newCouponDiscount.trim(),
-                minNights: 2,
-                active: true,
-                usageCount: 0,
-            },
-        ]);
-        setNewCouponCode("");
-        setNewCouponDiscount("");
-        toast.success("New promotional coupon activated!");
+        createCouponMutation.mutate({
+            code: newCouponCode.toUpperCase().trim(),
+            discount: newCouponDiscount.trim(),
+            min_nights: Number(minStayDays) || 1,
+        });
     };
 
-    const toggleMealPlan = (id: string) => {
-        setMealPlans((prev) =>
-            prev.map((mp) => (mp.id === id ? { ...mp, active: !mp.active } : mp))
-        );
-        toast.info("Rate plan configuration updated.");
+    // 6. Dynamic Price Updates
+    const handleSaveDynamicPrice = async (rt: HotelRoomType, resetToBase = false) => {
+        const rawValue = resetToBase ? null : draftDynamicPrices[rt.id];
+        if (!resetToBase && (rawValue === undefined || rawValue === null || rawValue.trim() === "")) {
+            toast.error("Enter a dynamic price or click Reset to use base price.");
+            return;
+        }
+        if (!resetToBase && Number(rawValue) < 0) {
+            toast.error("Dynamic price cannot be negative.");
+            return;
+        }
+
+        setSavingRoomId(rt.id);
+        try {
+            await updateDynamicPrice({
+                stream: "hotel",
+                item_id: rt.id,
+                dynamic_price_per_night: resetToBase ? null : Number(rawValue),
+            });
+            await queryClient.invalidateQueries({ queryKey: ["myHotelsOperations"] });
+            setDraftDynamicPrices((prev) => {
+                const next = { ...prev };
+                delete next[rt.id];
+                return next;
+            });
+            toast.success(
+                resetToBase
+                    ? `${rt.name} reverted to base price.`
+                    : `Dynamic price updated for ${rt.name}.`
+            );
+        } catch {
+            toast.error("Failed to update dynamic price.");
+        } finally {
+            setSavingRoomId(null);
+        }
     };
+
+    const handleApplyMultiplierToAll = async (multiplierStr: string) => {
+        const parsed = parseFloat(multiplierStr.replace(/[^0-9.]/g, ""));
+        if (!parsed || parsed <= 0) {
+            toast.error("Invalid multiplier value.");
+            return;
+        }
+        try {
+            await updateDynamicPrice({ stream: "hotel", multiplier: parsed });
+            await queryClient.invalidateQueries({ queryKey: ["myHotelsOperations"] });
+            setDraftDynamicPrices({});
+            toast.success(`Applied ${parsed}x multiplier to all hotel room dynamic prices.`);
+        } catch {
+            toast.error("Failed to apply multiplier.");
+        }
+    };
+
+    const dynamicActiveCount = displayedRoomTypes.filter(
+        (rt) => rt.dynamic_price_per_night !== null && rt.dynamic_price_per_night !== undefined
+    ).length;
+
+    const avgActiveRate = Math.round(
+        displayedRoomTypes.reduce(
+            (sum, rt) =>
+                sum + parseFloat(String(rt.dynamic_price_per_night ?? rt.base_price_per_night ?? rt.price_per_night ?? "0")),
+            0
+        ) / (displayedRoomTypes.length || 1)
+    );
 
     return (
-        <div className="space-y-6 animate-in fade-in duration-200">
-            {/* Header / Intro */}
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-                <div className="space-y-0.5">
-                    <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-sm text-[11px] font-semibold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+        <div className="space-y-5 animate-in fade-in duration-200">
+            {viewMode === "full" && (
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-card border border-border/80 rounded-lg p-4 shadow-2xs">
+                <div className="space-y-1">
+                    <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-sm text-[11px] font-semibold bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20">
                         <Sparkles size={11} className="text-amber-500" />
                         <span>Dynamic Tariff Engine</span>
                     </div>
-                    <h2 className="text-lg font-bold tracking-tight text-foreground">Hotel Room Rates & Dynamic Tariffs</h2>
+                    <h2 className="text-base sm:text-lg font-bold tracking-tight text-foreground">
+                        Hotel Room Rates & Dynamic Tariffs
+                    </h2>
                     <p className="text-xs text-muted-foreground">
-                        Configure meal plans (EP/CP/MAP), weekend surcharges, promo vouchers, and manage room category base tariffs.
+                        Manage live dynamic room prices, minimum stay restrictions, and promotional vouchers from one place.
                     </p>
                 </div>
-                <div className="flex items-center gap-2 self-start sm:self-auto">
+                <div className="flex items-center gap-2 self-start sm:self-auto shrink-0">
                     <Button
                         asChild
                         size="sm"
-                        className="h-8 text-xs font-semibold bg-[#312E81] text-white hover:bg-[#1E1B4B] gap-1.5 cursor-pointer"
+                        variant="outline"
+                        className="h-8 text-xs font-semibold rounded-md border-border/80 bg-background hover:bg-muted text-foreground gap-1.5 cursor-pointer"
                     >
                         <Link href="/hotel/rooms">
                             <span>Edit in Rooms & Units</span>
@@ -130,175 +248,333 @@ export default function HotelDynamicPricing({ hotels = [] }: HotelDynamicPricing
                     </Button>
                 </div>
             </div>
+            )}
 
-            {/* 1. Meal Plans (EP / CP / MAP / AP) */}
-            <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-bold text-foreground flex items-center gap-1.5">
-                        <Utensils size={14} className="text-[#312E81] dark:text-indigo-400" />
-                        Meal Plans & Tariff Matrix
-                    </h3>
-                    <span className="text-[11px] text-muted-foreground">Automated guest package rates</span>
-                </div>
+            {(viewMode === "full" || viewMode === "dashboard") && (
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+                <Card className="border border-border/80 rounded-lg bg-card shadow-2xs">
+                    <CardContent className="p-3.5 flex items-center justify-between">
+                        <div className="space-y-0.5 min-w-0">
+                            <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider truncate">
+                                Room Categories
+                            </p>
+                            <p className="text-lg sm:text-xl font-bold tracking-tight text-foreground tabular-nums leading-none">
+                                {displayedRoomTypes.length}
+                            </p>
+                            <p className="text-[10px] text-muted-foreground truncate">Active room types</p>
+                        </div>
+                        <div className="w-8 h-8 rounded-md bg-[#312E81]/10 text-[#312E81] dark:text-indigo-300 flex items-center justify-center shrink-0">
+                            <Sparkles size={15} />
+                        </div>
+                    </CardContent>
+                </Card>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {mealPlans.map((mp) => (
-                        <Card key={mp.id} className={cn("border transition-all shadow-2xs", mp.active ? "border-border/80 bg-card" : "opacity-60 bg-muted/40")}>
-                            <CardContent className="p-3.5 flex items-start justify-between gap-3">
-                                <div className="space-y-1">
-                                    <div className="flex items-center gap-2">
-                                        <Badge variant="outline" className="text-[10px] font-bold bg-[#312E81]/10 text-[#312E81] border-[#312E81]/30">
-                                            {mp.code}
+                <Card className="border border-border/80 rounded-lg bg-card shadow-2xs">
+                    <CardContent className="p-3.5 flex items-center justify-between">
+                        <div className="space-y-0.5 min-w-0">
+                            <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider truncate">
+                                Dynamic Overrides
+                            </p>
+                            <p className="text-lg sm:text-xl font-bold tracking-tight text-foreground tabular-nums leading-none">
+                                {dynamicActiveCount}
+                            </p>
+                            <p className="text-[10px] text-muted-foreground truncate">
+                                {dynamicActiveCount > 0 ? "Live rates active" : "Using base rates"}
+                            </p>
+                        </div>
+                        <div className="w-8 h-8 rounded-md bg-emerald-500/10 text-emerald-600 flex items-center justify-center shrink-0">
+                            <TrendingUp size={15} />
+                        </div>
+                    </CardContent>
+                </Card>
+
+                <Card className="border border-border/80 rounded-lg bg-card shadow-2xs">
+                    <CardContent className="p-3.5 flex items-center justify-between">
+                        <div className="space-y-0.5 min-w-0">
+                            <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider truncate">
+                                Avg Active Rate
+                            </p>
+                            <p className="text-lg sm:text-xl font-bold tracking-tight text-foreground tabular-nums leading-none">
+                                ₹{avgActiveRate.toLocaleString("en-IN")}
+                            </p>
+                            <p className="text-[10px] text-muted-foreground truncate">Per night</p>
+                        </div>
+                        <div className="w-8 h-8 rounded-md bg-blue-500/10 text-blue-600 flex items-center justify-center shrink-0">
+                            <TrendingUp size={15} />
+                        </div>
+                    </CardContent>
+                </Card>
+
+                <Card className="border border-border/80 rounded-lg bg-card shadow-2xs">
+                    <CardContent className="p-3.5 flex items-center justify-between">
+                        <div className="space-y-0.5 min-w-0">
+                            <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider truncate">
+                                Min Stay Policy
+                            </p>
+                            <p className="text-lg sm:text-xl font-bold tracking-tight text-foreground tabular-nums leading-none">
+                                {minStayDays}N / {weekendMinStay}N
+                            </p>
+                            <p className="text-[10px] text-muted-foreground truncate">Weekday / Weekend</p>
+                        </div>
+                        <div className="w-8 h-8 rounded-md bg-amber-500/10 text-amber-600 flex items-center justify-center shrink-0">
+                            <Tag size={15} />
+                        </div>
+                    </CardContent>
+                </Card>
+            </div>
+            )}
+
+            {(viewMode === "full" || viewMode === "settings") && (
+            <>
+            {/* 1. Meal Plans (when configured) */}
+            {mealPlans.length > 0 && (
+                <Card className="border border-border/80 rounded-lg bg-card shadow-2xs">
+                    <CardContent className="p-4 space-y-3">
+                        <div className="flex items-center justify-between">
+                            <h3 className="text-xs font-bold uppercase tracking-wider text-foreground flex items-center gap-1.5">
+                                <Utensils size={13} className="text-[#312E81] dark:text-indigo-400" />
+                                Meal Plans & Package Surcharges
+                            </h3>
+                            <span className="text-[11px] text-muted-foreground">Automated guest package rates</span>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            {mealPlans.map((mp) => (
+                                <div
+                                    key={mp.id}
+                                    className={cn(
+                                        "p-3 rounded-md border flex items-start justify-between gap-3 transition-all",
+                                        mp.active ? "border-border/80 bg-background" : "opacity-60 bg-muted/40 border-border/50"
+                                    )}
+                                >
+                                    <div className="space-y-1">
+                                        <div className="flex items-center gap-2">
+                                            <Badge variant="outline" className="text-[10px] font-bold bg-[#312E81]/10 text-[#312E81] border-[#312E81]/30">
+                                                {mp.code}
+                                            </Badge>
+                                            <span className="text-xs font-bold text-foreground">{mp.name}</span>
+                                        </div>
+                                        <p className="text-[11px] text-muted-foreground leading-snug">{mp.desc}</p>
+                                        <div className="pt-1 text-xs font-semibold text-foreground">
+                                            Surcharge:{" "}
+                                            <span className="font-bold text-[#312E81] dark:text-indigo-400 tabular-nums">
+                                                {Number(mp.surcharge) === 0 ? "Included in Base Rate" : `+ ₹${mp.surcharge} / guest / night`}
+                                            </span>
+                                        </div>
+                                    </div>
+                                    <Switch
+                                        checked={mp.active}
+                                        onCheckedChange={(checked) =>
+                                            toggleMealPlanMutation.mutate({ id: mp.id, active: checked })
+                                        }
+                                    />
+                                </div>
+                            ))}
+                        </div>
+                    </CardContent>
+                </Card>
+            )}
+
+            {/* 2. Seasonal Multipliers (when configured) */}
+            {surgeRules.length > 0 && (
+                <Card className="border border-border/80 rounded-lg bg-card shadow-2xs">
+                    <CardContent className="p-4 space-y-3">
+                        <h3 className="text-xs font-bold uppercase tracking-wider text-foreground flex items-center gap-1.5">
+                            <TrendingUp size={13} className="text-[#312E81] dark:text-indigo-400" />
+                            Seasonal Dynamic Multipliers
+                        </h3>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            {surgeRules.map((sr) => (
+                                <div key={sr.id} className="p-3 rounded-md border border-border/80 bg-background space-y-2">
+                                    <div className="flex items-center justify-between">
+                                        <span className="text-xs font-bold text-foreground">{sr.name}</span>
+                                        <Badge variant="outline" className="text-[10px] font-bold tabular-nums">
+                                            {sr.multiplier}
                                         </Badge>
-                                        <span className="text-xs font-bold text-foreground">{mp.name}</span>
                                     </div>
-                                    <p className="text-[11px] text-muted-foreground leading-snug">{mp.desc}</p>
-                                    <div className="pt-1.5 text-xs font-semibold text-foreground">
-                                        Surcharge: <span className="font-bold text-[#312E81] dark:text-indigo-400 tabular-nums">{mp.surcharge === 0 ? "Included in Base Rate" : `+ ₹${mp.surcharge} / guest / night`}</span>
+                                    <p className="text-[11px] text-muted-foreground">{sr.dates}</p>
+                                    <div className="flex items-center justify-between pt-1.5 border-t border-border/60 text-[11px]">
+                                        <span className={cn("font-semibold", sr.active ? "text-emerald-600" : "text-muted-foreground")}>
+                                            {sr.active ? "Active" : "Disabled"}
+                                        </span>
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            variant="outline"
+                                            onClick={() => handleApplyMultiplierToAll(sr.multiplier)}
+                                            className="h-6 px-2 text-[10px] font-semibold rounded-md border-border/80 cursor-pointer"
+                                        >
+                                            Apply to Rooms
+                                        </Button>
                                     </div>
                                 </div>
-                                <Switch checked={mp.active} onCheckedChange={() => toggleMealPlan(mp.id)} />
-                            </CardContent>
-                        </Card>
-                    ))}
-                </div>
-            </div>
+                            ))}
+                        </div>
+                    </CardContent>
+                </Card>
+            )}
+            </>
+            )}
 
-            {/* 2. Seasonal Dynamic Multipliers & MinLOS */}
-            <div className="space-y-3">
-                <h3 className="text-sm font-bold text-foreground flex items-center gap-1.5">
-                    <TrendingUp size={14} className="text-[#312E81] dark:text-indigo-400" />
-                    Seasonal Dynamic Multipliers & MinLOS
-                </h3>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    {surgeRules.map((sr) => (
-                        <Card key={sr.id} className="border border-border/80 bg-card shadow-2xs">
-                            <CardContent className="p-3.5 space-y-2">
-                                <div className="flex items-center justify-between">
-                                    <span className="text-xs font-bold text-foreground">{sr.name}</span>
-                                    <Badge className="text-[10px] bg-emerald-600 text-white font-bold tabular-nums">
-                                        {sr.multiplier}
-                                    </Badge>
-                                </div>
-                                <p className="text-[11px] text-muted-foreground">{sr.dates}</p>
-                                <div className="flex items-center justify-between pt-1 border-t text-[11px]">
-                                    <span className="text-muted-foreground">Status</span>
-                                    <span className={cn("font-bold", sr.active ? "text-emerald-600" : "text-muted-foreground")}>
-                                        {sr.active ? "Active" : "Disabled"}
-                                    </span>
-                                </div>
-                            </CardContent>
-                        </Card>
-                    ))}
-                </div>
-
-                {/* Min Stay Restrictions */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                    <Card className="border border-border/80 bg-card shadow-2xs">
-                        <CardContent className="p-3.5 flex items-center justify-between">
-                            <div className="space-y-0.5">
-                                <Label className="text-xs font-bold">Standard Min Length of Stay (MinLOS)</Label>
-                                <p className="text-[11px] text-muted-foreground">Minimum consecutive nights for regular weekday bookings</p>
-                            </div>
-                            <div className="flex items-center gap-2">
-                                <Input
-                                    type="number"
-                                    min={1}
-                                    max={7}
-                                    value={minStayDays}
-                                    onChange={(e) => setMinStayDays(e.target.value)}
-                                    className="w-16 h-8 text-xs text-center font-bold tabular-nums"
-                                />
-                                <span className="text-[11px] text-muted-foreground">Night(s)</span>
-                            </div>
-                        </CardContent>
-                    </Card>
-
-                    <Card className="border border-border/80 bg-card shadow-2xs">
-                        <CardContent className="p-3.5 flex items-center justify-between">
-                            <div className="space-y-0.5">
-                                <Label className="text-xs font-bold">Weekend Minimum Stay</Label>
-                                <p className="text-[11px] text-muted-foreground">Mandatory minimum nights for Friday/Saturday check-ins</p>
-                            </div>
-                            <div className="flex items-center gap-2">
-                                <Input
-                                    type="number"
-                                    min={1}
-                                    max={7}
-                                    value={weekendMinStay}
-                                    onChange={(e) => setWeekendMinStay(e.target.value)}
-                                    className="w-16 h-8 text-xs text-center font-bold tabular-nums"
-                                />
-                                <span className="text-[11px] text-muted-foreground">Night(s)</span>
-                            </div>
-                        </CardContent>
-                    </Card>
-                </div>
-            </div>
-
-            {/* 3. Promotional Coupons & Discount Vouchers */}
-            <div className="space-y-3">
-                <h3 className="text-sm font-bold text-foreground flex items-center gap-1.5">
-                    <Tag size={14} className="text-[#312E81] dark:text-indigo-400" />
-                    Promotional Discount Vouchers & Coupons
-                </h3>
-
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
-                    {coupons.map((c) => (
-                        <div key={c.code} className="p-3.5 rounded-xl border border-dashed border-indigo-200 dark:border-indigo-900 bg-indigo-50/40 dark:bg-indigo-950/20 flex flex-col justify-between gap-2 shadow-2xs">
-                            <div className="flex items-center justify-between">
-                                <span className="font-bold text-xs px-2.5 py-0.5 rounded bg-[#312E81] text-white tracking-wider">
-                                    {c.code}
-                                </span>
-                                <Badge variant="secondary" className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 border-emerald-200">
-                                    {c.discount}
-                                </Badge>
-                            </div>
-                            <div className="text-[11px] text-muted-foreground">
-                                Min Stay: {c.minNights} nights • Used {c.usageCount} times
+            {/* 3. Rules & Promotions */}
+            <div className={cn("grid grid-cols-1 gap-4", viewMode === "full" && "lg:grid-cols-2")}>
+                {/* Left: Min Stay Restrictions */}
+                {(viewMode === "full" || viewMode === "settings") && (
+                <Card className="border border-border/80 rounded-lg bg-card shadow-2xs">
+                    <CardContent className="p-4 space-y-3">
+                        <div className="flex items-center justify-between border-b border-border/60 pb-2.5">
+                            <div>
+                                <h3 className="text-xs font-bold uppercase tracking-wider text-foreground">
+                                    Minimum Length of Stay (MinLOS)
+                                </h3>
+                                <p className="text-[11px] text-muted-foreground">
+                                    Auto-saves when you update weekday or weekend nights
+                                </p>
                             </div>
                         </div>
-                    ))}
-                </div>
 
-                {/* Add New Coupon Bar */}
-                <div className="flex flex-col sm:flex-row items-center gap-2 p-3 bg-muted/40 rounded-xl border">
-                    <Input
-                        placeholder="Coupon code (e.g. MONSOON20)..."
-                        value={newCouponCode}
-                        onChange={(e) => setNewCouponCode(e.target.value)}
-                        className="h-8 text-xs uppercase font-semibold tracking-wider flex-1 bg-background"
-                    />
-                    <Input
-                        placeholder="Discount (e.g. 20% OFF or ₹500 Flat)..."
-                        value={newCouponDiscount}
-                        onChange={(e) => setNewCouponDiscount(e.target.value)}
-                        className="h-8 text-xs flex-1 bg-background"
-                    />
-                    <Button size="sm" onClick={handleAddCoupon} className="h-8 text-xs font-semibold gap-1 bg-[#312E81] text-white hover:bg-[#1E1B4B] w-full sm:w-auto cursor-pointer">
-                        <Plus size={13} /> Add Coupon
-                    </Button>
-                </div>
+                        <div className="space-y-2.5">
+                            <div className="flex items-center justify-between gap-3 p-2.5 rounded-md border border-border/60 bg-background">
+                                <div className="space-y-0.5">
+                                    <Label className="text-xs font-semibold text-foreground">Standard Weekday Stay</Label>
+                                    <p className="text-[11px] text-muted-foreground">Minimum nights for regular bookings</p>
+                                </div>
+                                <div className="flex items-center gap-1.5 shrink-0">
+                                    <Input
+                                        type="number"
+                                        min={1}
+                                        max={7}
+                                        value={minStayDays}
+                                        onChange={(e) => setMinStayDays(e.target.value)}
+                                        onBlur={() =>
+                                            saveMinStayMutation.mutate({
+                                                standard_min_nights: Number(minStayDays) || 1,
+                                                weekend_min_nights: Number(weekendMinStay) || 2,
+                                            })
+                                        }
+                                        className="w-14 h-8 text-xs text-center font-semibold rounded-md border-border/80 bg-card tabular-nums shadow-none"
+                                    />
+                                    <span className="text-[11px] text-muted-foreground">Nights</span>
+                                </div>
+                            </div>
+
+                            <div className="flex items-center justify-between gap-3 p-2.5 rounded-md border border-border/60 bg-background">
+                                <div className="space-y-0.5">
+                                    <Label className="text-xs font-semibold text-foreground">Weekend Stay (Fri – Sun)</Label>
+                                    <p className="text-[11px] text-muted-foreground">Mandatory minimum nights on weekends</p>
+                                </div>
+                                <div className="flex items-center gap-1.5 shrink-0">
+                                    <Input
+                                        type="number"
+                                        min={1}
+                                        max={7}
+                                        value={weekendMinStay}
+                                        onChange={(e) => setWeekendMinStay(e.target.value)}
+                                        onBlur={() =>
+                                            saveMinStayMutation.mutate({
+                                                standard_min_nights: Number(minStayDays) || 1,
+                                                weekend_min_nights: Number(weekendMinStay) || 2,
+                                            })
+                                        }
+                                        className="w-14 h-8 text-xs text-center font-semibold rounded-md border-border/80 bg-card tabular-nums shadow-none"
+                                    />
+                                    <span className="text-[11px] text-muted-foreground">Nights</span>
+                                </div>
+                            </div>
+                        </div>
+                    </CardContent>
+                </Card>
+                )}
+
+                {/* Right: Promotional Coupons & Discount Vouchers */}
+                {(viewMode === "full" || viewMode === "coupons") && (
+                <Card className="border border-border/80 rounded-lg bg-card shadow-2xs">
+                    <CardContent className="p-4 space-y-3 flex flex-col justify-between h-full">
+                        <div className="space-y-3">
+                            <div className="flex items-center justify-between border-b border-border/60 pb-2.5">
+                                <div>
+                                    <h3 className="text-xs font-bold uppercase tracking-wider text-foreground flex items-center gap-1.5">
+                                        <Tag size={12} className="text-[#312E81] dark:text-indigo-400" />
+                                        Promotional Coupons & Vouchers
+                                    </h3>
+                                    <p className="text-[11px] text-muted-foreground">
+                                        Create instant discount codes for direct guest bookings
+                                    </p>
+                                </div>
+                                <Badge variant="outline" className="text-[10px] font-semibold">
+                                    {coupons.length} Active
+                                </Badge>
+                            </div>
+
+                            {coupons.length > 0 ? (
+                                <div className="flex flex-wrap gap-2">
+                                    {coupons.map((c) => (
+                                        <div
+                                            key={c.code}
+                                            className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-md border border-border/80 bg-background text-xs"
+                                        >
+                                            <span className="font-bold tracking-wider text-foreground">{c.code}</span>
+                                            <Badge variant="outline" className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 border-emerald-200">
+                                                {c.discount}
+                                            </Badge>
+                                            <span className="text-[10px] text-muted-foreground">
+                                                {c.min_nights}N+ • {c.usage_count} used
+                                            </span>
+                                        </div>
+                                    ))}
+                                </div>
+                            ) : (
+                                <p className="text-[11px] text-muted-foreground py-2">
+                                    No active promo coupons yet. Add one below to boost direct bookings.
+                                </p>
+                            )}
+                        </div>
+
+                        <div className="flex flex-col sm:flex-row items-center gap-2 pt-2 border-t border-border/60">
+                            <Input
+                                placeholder="Code (e.g. MONSOON20)"
+                                value={newCouponCode}
+                                onChange={(e) => setNewCouponCode(e.target.value)}
+                                className="h-8 text-xs uppercase font-semibold tracking-wider flex-1 rounded-md border-border/80 bg-background shadow-none"
+                            />
+                            <Input
+                                placeholder="Discount (e.g. 20% OFF)"
+                                value={newCouponDiscount}
+                                onChange={(e) => setNewCouponDiscount(e.target.value)}
+                                className="h-8 text-xs flex-1 rounded-md border-border/80 bg-background shadow-none"
+                            />
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={handleAddCoupon}
+                                disabled={createCouponMutation.isPending}
+                                className="h-8 px-3 text-xs font-semibold gap-1 rounded-md border-border/80 bg-background hover:bg-muted text-foreground w-full sm:w-auto cursor-pointer shadow-none"
+                            >
+                                <Plus size={13} /> Add Coupon
+                            </Button>
+                        </div>
+                    </CardContent>
+                </Card>
+                )}
             </div>
-
-            {/* 4. Hotel Room Types & Tariffs Tabular Matrix */}
-            <div className="bg-card border border-border/80 rounded-xl overflow-hidden shadow-2xs">
-                <div className="p-3.5 border-b flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-muted/30">
-                    <div>
-                        <h3 className="text-xs font-bold text-foreground">Hotel Room Types & Base Tariff Matrix</h3>
-                        <p className="text-[10px] text-muted-foreground">
-                            Standard room category pricing. Base rates and inventory allocations are configured in Rooms & Units.
+            {(viewMode === "full" || viewMode === "table") && (
+            <div className="bg-card border border-border/80 rounded-lg overflow-hidden shadow-2xs">
+                <div className="p-4 border-b border-border/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-muted/25">
+                    <div className="space-y-0.5">
+                        <h3 className="text-xs font-bold uppercase tracking-wider text-foreground">
+                            Hotel Room Types & Dynamic Tariff Matrix
+                        </h3>
+                        <p className="text-[11px] text-muted-foreground">
+                            Enter a new dynamic nightly rate and click the check icon to publish it live without changing your base rate.
                         </p>
                     </div>
                     <div className="flex items-center gap-2">
-                        <div className="relative w-48 sm:w-60">
+                        <div className="relative w-48 sm:w-64">
                             <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
                             <Input
                                 placeholder="Filter room type or category..."
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
-                                className="pl-8 h-8 text-xs bg-background"
+                                className="pl-8 h-8 text-xs rounded-md border-border/80 bg-background shadow-none"
                             />
                         </div>
                     </div>
@@ -308,8 +584,8 @@ export default function HotelDynamicPricing({ hotels = [] }: HotelDynamicPricing
                     <TableHeader className="bg-muted/50 text-[11px]">
                         <TableRow>
                             <TableHead className="font-bold">Room Category & Bed</TableHead>
-                            <TableHead className="font-bold">Weekday Rate</TableHead>
-                            <TableHead className="font-bold">Weekend Rate</TableHead>
+                            <TableHead className="font-bold">Base Rate</TableHead>
+                            <TableHead className="font-bold">Dynamic Price (Live)</TableHead>
                             <TableHead className="font-bold">Occupancy</TableHead>
                             <TableHead className="font-bold">Inventory</TableHead>
                             <TableHead className="font-bold">Breakfast Plan</TableHead>
@@ -326,9 +602,10 @@ export default function HotelDynamicPricing({ hotels = [] }: HotelDynamicPricing
                         ) : (
                             filteredRoomTypes.map((rt) => {
                                 const baseRate = parseFloat(rt.base_price_per_night || rt.price_per_night || "0");
-                                const weekendRate = parseFloat(
-                                    rt.weekend_price_per_night || String(Math.round(baseRate * 1.2))
-                                );
+                                const hasDynamic = rt.dynamic_price_per_night !== null && rt.dynamic_price_per_night !== undefined;
+                                const activeRate = hasDynamic ? parseFloat(String(rt.dynamic_price_per_night)) : baseRate;
+                                const draftVal = draftDynamicPrices[rt.id] ?? "";
+                                const isSaving = savingRoomId === rt.id;
 
                                 return (
                                     <TableRow key={rt.id} className="hover:bg-muted/30 transition-colors">
@@ -348,7 +625,7 @@ export default function HotelDynamicPricing({ hotels = [] }: HotelDynamicPricing
 
                                         <TableCell>
                                             <div className="space-y-0.5">
-                                                <span className="font-bold text-foreground tabular-nums">
+                                                <span className={cn("font-bold tabular-nums", hasDynamic ? "text-muted-foreground line-through" : "text-foreground")}>
                                                     ₹{Math.round(baseRate).toLocaleString("en-IN")}
                                                 </span>
                                                 <span className="text-[10px] text-muted-foreground block">/ night</span>
@@ -356,12 +633,52 @@ export default function HotelDynamicPricing({ hotels = [] }: HotelDynamicPricing
                                         </TableCell>
 
                                         <TableCell>
-                                            <div className="space-y-0.5">
-                                                <span className="font-bold text-indigo-700 dark:text-indigo-400 tabular-nums">
-                                                    ₹{Math.round(weekendRate).toLocaleString("en-IN")}
-                                                </span>
-                                                <span className="text-[10px] text-indigo-600 dark:text-indigo-400 block">+20% Fri – Sun</span>
+                                            <div className="flex items-center gap-1.5">
+                                                <div className="relative w-24">
+                                                    <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[11px] text-muted-foreground font-medium">₹</span>
+                                                    <Input
+                                                        type="number"
+                                                        min={0}
+                                                        value={draftVal}
+                                                        onChange={(e) =>
+                                                            setDraftDynamicPrices((prev) => ({
+                                                                ...prev,
+                                                                [rt.id]: e.target.value,
+                                                            }))
+                                                        }
+                                                        className="h-8 pl-6 pr-2 text-xs font-medium rounded-md border border-border/80 bg-background tabular-nums shadow-none"
+                                                    />
+                                                </div>
+                                                <Button
+                                                    type="button"
+                                                    size="sm"
+                                                    variant="outline"
+                                                    disabled={isSaving}
+                                                    onClick={() => handleSaveDynamicPrice(rt, false)}
+                                                    className="h-8 w-8 p-0 rounded-md border-border/80 bg-background hover:bg-muted text-foreground cursor-pointer shadow-none"
+                                                    title="Save Dynamic Price"
+                                                >
+                                                    <Check size={13} />
+                                                </Button>
+                                                {hasDynamic && (
+                                                    <Button
+                                                        type="button"
+                                                        size="sm"
+                                                        variant="ghost"
+                                                        disabled={isSaving}
+                                                        onClick={() => handleSaveDynamicPrice(rt, true)}
+                                                        className="h-7.5 px-1.5 text-muted-foreground hover:text-foreground cursor-pointer"
+                                                        title="Reset to Base Price"
+                                                    >
+                                                        <RotateCcw size={12} />
+                                                    </Button>
+                                                )}
                                             </div>
+                                            {hasDynamic && (
+                                                <span className="text-[10px] font-semibold text-indigo-600 dark:text-indigo-400 block mt-0.5">
+                                                    Live: ₹{Math.round(activeRate).toLocaleString("en-IN")} / night
+                                                </span>
+                                            )}
                                         </TableCell>
 
                                         <TableCell>
@@ -420,6 +737,7 @@ export default function HotelDynamicPricing({ hotels = [] }: HotelDynamicPricing
                     </TableBody>
                 </Table>
             </div>
+            )}
         </div>
     );
 }

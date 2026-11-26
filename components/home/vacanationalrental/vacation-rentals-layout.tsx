@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo, useEffect, useRef, useCallback } from "react";
+import { useQuery } from "@tanstack/react-query";
 import Image from "next/image";
 import VacationRentalGrid from "./vacation-rental-grid";
 import VacationRentalFiltersSidebar, { VacationRentalFilterState } from "./vacation-rental-filters-sidebar";
@@ -52,7 +53,16 @@ const CATEGORY_TABS = [
     { key: "cottage", label: "Cottages", icon: Home },
 ];
 
-export default function VacationRentalsLayout({ rentals, initialSearchId }: VacationRentalsLayoutProps) {
+export default function VacationRentalsLayout({ rentals: initialRentals, initialSearchId }: VacationRentalsLayoutProps) {
+    const { data: rentals = initialRentals as VacationRental[] } = useQuery({
+        queryKey: ["publicVacationRentalsList"],
+        queryFn: () => getVacationRentals({ search_id: initialSearchId }),
+        initialData: initialRentals as VacationRental[],
+        refetchOnWindowFocus: true,
+        refetchOnMount: "always",
+        refetchInterval: 5000,
+        staleTime: 0,
+    });
     const searchIdRef = useRef<string>(initialSearchId || `s_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`);
     const [appliedFilters, setAppliedFilters] = useState<VacationRentalFilterState>(INITIAL_FILTERS);
     const [stagedFilters, setStagedFilters] = useState<VacationRentalFilterState>(INITIAL_FILTERS);

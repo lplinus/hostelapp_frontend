@@ -205,7 +205,8 @@ export default function HotelForm({
                         </div>
                     </div>
 
-                    {/* Photos & Media Upload Section */}
+                    {/* Photos & Media Upload Section (Create mode only; Edit is data-only) */}
+                    {!editingHotel && (
                     <div className="space-y-2.5 p-4 rounded-xl border border-dashed border-[#312E81]/30 bg-[#312E81]/5 dark:bg-indigo-950/10">
                         <div className="flex items-center justify-between">
                             <div className="space-y-0.5">
@@ -218,24 +219,11 @@ export default function HotelForm({
                                 </p>
                             </div>
                             <Badge variant="outline" className="text-[10px] border-[#312E81]/30 text-[#312E81] bg-[#312E81]/10 font-semibold">
-                                {((editingHotel?.images?.length || 0) + formImagePreviews.length)} Photos
+                                {formImagePreviews.length} Photos
                             </Badge>
                         </div>
 
                         <div className="flex flex-wrap items-center gap-3 pt-1">
-                            {/* Existing Saved Hotel Photos */}
-                            {editingHotel?.images?.map((img) => (
-                                <div key={`existing-${img.id}`} className="relative w-20 h-20 rounded-lg overflow-hidden border border-border shadow-xs group bg-muted">
-                                    <img src={toLocalMediaPath(img.image) || img.image} alt={img.caption || "Hotel Photo"} className="w-full h-full object-cover" />
-                                    <button type="button" disabled={photoDeleteMutation.isPending} onClick={() => { photoDeleteMutation.mutate(img.id); setEditingHotel((prev) => prev ? { ...prev, images: (prev.images || []).filter((i) => i.id !== img.id) } : null); }} className="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/75 text-white flex items-center justify-center text-xs opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-600" title="Delete this photo">
-                                        <X size={11} />
-                                    </button>
-                                    <span className="absolute bottom-0 inset-x-0 bg-black/60 text-white text-[9px] text-center py-0.5 truncate px-1">
-                                        {img.is_primary ? "Primary" : "Saved"}
-                                    </span>
-                                </div>
-                            ))}
-
                             {/* Newly Picked Photos */}
                             {formImagePreviews.map((preview, idx) => (
                                 <div key={`new-${idx}`} className="relative w-20 h-20 rounded-lg overflow-hidden border border-[#312E81]/50 shadow-xs group">
@@ -248,7 +236,7 @@ export default function HotelForm({
                             ))}
 
                             {/* Add Photo Button */}
-                            {((editingHotel?.images?.length || 0) + formImagePreviews.length) < 10 && (
+                            {formImagePreviews.length < 10 && (
                                 <label className="w-20 h-20 rounded-lg border-2 border-dashed border-[#312E81]/40 hover:border-[#312E81] bg-muted/40 hover:bg-[#312E81]/5 flex flex-col items-center justify-center gap-1 cursor-pointer transition-colors text-muted-foreground hover:text-[#312E81]">
                                     <Upload size={16} />
                                     <span className="text-[10px] font-medium">Add Photo</span>
@@ -257,6 +245,7 @@ export default function HotelForm({
                             )}
                         </div>
                     </div>
+                    )}
 
                     {/* Amenities Checklist */}
                     <div className="space-y-2">

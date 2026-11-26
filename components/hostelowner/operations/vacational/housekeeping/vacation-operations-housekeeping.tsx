@@ -479,7 +479,7 @@ export default function VacationOperationsHousekeeping({ rentals = [] }: Vacatio
             {/* Villa Turnover Status & Checklist Dialog */}
             {selectedTask && (
                 <Dialog open={!!selectedTask} onOpenChange={() => setSelectedTask(null)}>
-                    <DialogContent className="max-w-md p-5 rounded-xl border border-border/80 bg-card shadow-lg">
+                    <DialogContent className="sm:max-w-2xl p-5 rounded-md border border-border/80 bg-card shadow-lg">
                         <DialogHeader className="space-y-1">
                             <DialogTitle className="text-sm font-bold flex items-center gap-2 text-foreground">
                                 <span className="w-7 h-7 rounded-md bg-emerald-500/10 border border-emerald-500/25 flex items-center justify-center shrink-0">

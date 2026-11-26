@@ -1,6 +1,7 @@
 "use client";
 
-import { Plus, X, Search, RefreshCw, AlertCircle } from "lucide-react";
+import { useState } from "react";
+import { Plus, X, Search, RefreshCw, AlertCircle, LayoutGrid, Table2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -23,6 +24,7 @@ interface RoomsContainerProps {
 
 export default function RoomsContainer({ initialGroupedRooms }: RoomsContainerProps) {
     const r = useHostelRooms(initialGroupedRooms);
+    const [viewMode, setViewMode] = useState<"grid" | "table">("table");
 
     return (
         <div className="space-y-6 pb-12 font-sans">
@@ -113,22 +115,53 @@ export default function RoomsContainer({ initialGroupedRooms }: RoomsContainerPr
                     </Select>
                 </div>
 
-                <div className="relative w-full sm:w-72">
-                    <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                    <Input
-                        placeholder="Search rooms, category, or features..."
-                        value={r.searchQuery}
-                        onChange={(e) => r.setSearchQuery(e.target.value)}
-                        className="pl-9 text-xs h-9 bg-card border-border/70 rounded-lg"
-                    />
-                    {r.searchQuery && (
+                <div className="flex items-center gap-2.5 w-full sm:w-auto">
+                    <div className="relative flex-1 sm:w-72">
+                        <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                        <Input
+                            placeholder="Search rooms, category, or features..."
+                            value={r.searchQuery}
+                            onChange={(e) => r.setSearchQuery(e.target.value)}
+                            className="pl-9 text-xs h-9 bg-card border-border/70 rounded-lg"
+                        />
+                        {r.searchQuery && (
+                            <button
+                                onClick={() => r.setSearchQuery("")}
+                                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+                            >
+                                <X size={13} />
+                            </button>
+                        )}
+                    </div>
+
+                    <div className="inline-flex items-center p-0.5 rounded-lg border border-border/80 bg-card shadow-2xs shrink-0">
                         <button
-                            onClick={() => r.setSearchQuery("")}
-                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+                            type="button"
+                            onClick={() => setViewMode("grid")}
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer ${
+                                viewMode === "grid"
+                                    ? "bg-[#312E81] text-white shadow-2xs"
+                                    : "text-muted-foreground hover:text-foreground"
+                            }`}
+                            title="Grid View"
                         >
-                            <X size={13} />
+                            <LayoutGrid size={13} />
+                            <span className="hidden sm:inline">Grid</span>
                         </button>
-                    )}
+                        <button
+                            type="button"
+                            onClick={() => setViewMode("table")}
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer ${
+                                viewMode === "table"
+                                    ? "bg-[#312E81] text-white shadow-2xs"
+                                    : "text-muted-foreground hover:text-foreground"
+                            }`}
+                            title="Table View"
+                        >
+                            <Table2 size={13} />
+                            <span className="hidden sm:inline">Table</span>
+                        </button>
+                    </div>
                 </div>
             </div>
 
@@ -189,6 +222,7 @@ export default function RoomsContainer({ initialGroupedRooms }: RoomsContainerPr
                                     hostel={hostel}
                                     isCollapsed={!!r.collapsedHostels[hostel.hostel_id]}
                                     priceView={r.priceView}
+                                    viewMode={viewMode}
                                     onToggleCollapse={r.toggleHostelCollapse}
                                     onEdit={r.handleEdit}
                                     onToggleAvailability={r.toggleAvailability}

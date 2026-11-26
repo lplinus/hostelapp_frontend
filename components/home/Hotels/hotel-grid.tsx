@@ -43,15 +43,15 @@ export default function HotelGrid({
         switch (sortBy) {
             case "price_asc": {
                 return list.sort((a, b) => {
-                    const priceA = parseFloat(a.starting_price_per_night || "0");
-                    const priceB = parseFloat(b.starting_price_per_night || "0");
+                    const priceA = parseFloat(a.dynamic_starting_price_per_night || a.starting_price_per_night || "0");
+                    const priceB = parseFloat(b.dynamic_starting_price_per_night || b.starting_price_per_night || "0");
                     return priceA - priceB;
                 });
             }
             case "price_desc": {
                 return list.sort((a, b) => {
-                    const priceA = parseFloat(a.starting_price_per_night || "0");
-                    const priceB = parseFloat(b.starting_price_per_night || "0");
+                    const priceA = parseFloat(a.dynamic_starting_price_per_night || a.starting_price_per_night || "0");
+                    const priceB = parseFloat(b.dynamic_starting_price_per_night || b.starting_price_per_night || "0");
                     return priceB - priceA;
                 });
             }

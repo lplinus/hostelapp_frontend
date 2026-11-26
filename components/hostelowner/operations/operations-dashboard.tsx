@@ -40,6 +40,9 @@ import {
     Palmtree,
     Layers,
     RefreshCw,
+    LayoutDashboard,
+    SlidersHorizontal,
+    Tag,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -79,6 +82,9 @@ export default function OperationsDashboard({ op }: OperationsDashboardProps = {
     const activeOp: OperationTab = ["calendar", "rates", "guests", "housekeeping", "billing", "analytics"].includes(opParam)
         ? opParam
         : "calendar";
+
+    const [ratesSubTab, setRatesSubTab] = useState<"dashboard" | "hotels" | "vacation" | "coupons" | "settings">("dashboard");
+    const [opStreamTab, setOpStreamTab] = useState<"hotel" | "vacation_rental">("hotel");
 
     const { data: hotels = [], isLoading: hotelsLoading, refetch: refetchHotels, isRefetching: isRefetchingHotels } = useQuery<Hotel[]>({
         queryKey: ["myHotelsOperations"],
@@ -197,79 +203,6 @@ export default function OperationsDashboard({ op }: OperationsDashboardProps = {
                 </div>
 
                 <div className="flex items-center gap-2 flex-wrap self-stretch sm:self-auto">
-                    {/* Individual Stream Switching Buttons (No combined outer container) */}
-                    <button
-                        type="button"
-                        onClick={() => handleStreamChange("all")}
-                        className={cn(
-                            "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer border shadow-2xs",
-                            activeStream === "all"
-                                ? "bg-[#312E81] text-white border-[#312E81] shadow-xs"
-                                : "bg-card text-muted-foreground hover:text-foreground border-border/80 hover:bg-muted/50"
-                        )}
-                    >
-                        <Layers size={13} />
-                        <span>All</span>
-                        <span
-                            className={cn(
-                                "text-[10px] px-1.5 py-0.2 rounded-full font-bold",
-                                activeStream === "all"
-                                    ? "bg-white/20 text-white"
-                                    : "bg-muted text-muted-foreground"
-                            )}
-                        >
-                            {hotelBookings.length + vacationBookings.length}
-                        </span>
-                    </button>
-
-                    <button
-                        type="button"
-                        onClick={() => handleStreamChange("hotel")}
-                        className={cn(
-                            "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer border shadow-2xs",
-                            activeStream === "hotel"
-                                ? "bg-[#312E81] text-white border-[#312E81] shadow-xs"
-                                : "bg-card text-muted-foreground hover:text-foreground border-border/80 hover:bg-muted/50"
-                        )}
-                    >
-                        <HotelIcon size={13} />
-                        <span>Hotels</span>
-                        <span
-                            className={cn(
-                                "text-[10px] px-1.5 py-0.2 rounded-full font-bold",
-                                activeStream === "hotel"
-                                    ? "bg-white/20 text-white"
-                                    : "bg-muted text-muted-foreground"
-                            )}
-                        >
-                            {hotelBookings.length}
-                        </span>
-                    </button>
-
-                    <button
-                        type="button"
-                        onClick={() => handleStreamChange("vacation_rental")}
-                        className={cn(
-                            "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer border shadow-2xs",
-                            activeStream === "vacation_rental"
-                                ? "bg-emerald-700 text-white border-emerald-700 shadow-xs"
-                                : "bg-card text-muted-foreground hover:text-foreground border-border/80 hover:bg-muted/50"
-                        )}
-                    >
-                        <Palmtree size={13} />
-                        <span>Vacation Rentals</span>
-                        <span
-                            className={cn(
-                                "text-[10px] px-1.5 py-0.2 rounded-full font-bold",
-                                activeStream === "vacation_rental"
-                                    ? "bg-white/20 text-white"
-                                    : "bg-muted text-muted-foreground"
-                            )}
-                        >
-                            {vacationBookings.length}
-                        </span>
-                    </button>
-
                     <Button
                         variant="outline"
                         size="sm"
@@ -284,19 +217,131 @@ export default function OperationsDashboard({ op }: OperationsDashboardProps = {
             </div>
 
             {/* Active Operation Module View (Cleanly modularized under hotels/ and vacational/) */}
-            <div className="space-y-8">
-                {(activeStream === "hotel" || activeStream === "all") && (
-                    <div className="space-y-4">
-                        {activeStream === "all" && (
-                            <div className="flex items-center gap-2 pb-2 border-b border-border/70">
-                                <HotelIcon size={15} className="text-[#312E81] dark:text-indigo-400" />
-                                <h2 className="text-sm font-bold tracking-tight text-foreground uppercase">
-                                    Hotels Operations ({hotels.length} Properties)
-                                </h2>
+            {activeOp === "rates" ? (
+                <div className="space-y-5">
+                    <div className="flex items-center gap-2 border-b border-border pb-2 overflow-x-auto">
+                        <button
+                            type="button"
+                            onClick={() => setRatesSubTab("dashboard")}
+                            className={`px-3.5 py-1.5 text-xs font-semibold rounded-sm transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
+                                ratesSubTab === "dashboard"
+                                    ? "bg-primary text-primary-foreground dark:bg-indigo-600 shadow-xs"
+                                    : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
+                            }`}
+                        >
+                            <LayoutDashboard size={13} />
+                            <span>Dashboard</span>
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setRatesSubTab("hotels")}
+                            className={`px-3.5 py-1.5 text-xs font-semibold rounded-sm transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
+                                ratesSubTab === "hotels"
+                                    ? "bg-primary text-primary-foreground dark:bg-indigo-600 shadow-xs"
+                                    : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
+                            }`}
+                        >
+                            <HotelIcon size={13} />
+                            <span>Hotels</span>
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setRatesSubTab("vacation")}
+                            className={`px-3.5 py-1.5 text-xs font-semibold rounded-sm transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
+                                ratesSubTab === "vacation"
+                                    ? "bg-primary text-primary-foreground dark:bg-indigo-600 shadow-xs"
+                                    : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
+                            }`}
+                        >
+                            <Palmtree size={13} />
+                            <span>Vacation Rentals</span>
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setRatesSubTab("coupons")}
+                            className={`px-3.5 py-1.5 text-xs font-semibold rounded-sm transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
+                                ratesSubTab === "coupons"
+                                    ? "bg-primary text-primary-foreground dark:bg-indigo-600 shadow-xs"
+                                    : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
+                            }`}
+                        >
+                            <Tag size={13} />
+                            <span>Coupons</span>
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setRatesSubTab("settings")}
+                            className={`px-3.5 py-1.5 text-xs font-semibold rounded-sm transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
+                                ratesSubTab === "settings"
+                                    ? "bg-primary text-primary-foreground dark:bg-indigo-600 shadow-xs"
+                                    : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
+                            }`}
+                        >
+                            <SlidersHorizontal size={13} />
+                            <span>Settings</span>
+                        </button>
+                    </div>
+
+                    {ratesSubTab === "dashboard" && (
+                        <div className="space-y-6">
+                            <div className="space-y-2.5">
+                                <div className="flex items-center gap-2">
+                                    <HotelIcon size={14} className="text-[#312E81] dark:text-indigo-400" />
+                                    <h2 className="text-xs font-bold tracking-wider text-foreground uppercase">
+                                        Hotels Overview ({hotels.length} Properties)
+                                    </h2>
+                                </div>
+                                <HotelOperationsRates hotels={hotels} viewMode="dashboard" />
                             </div>
-                        )}
+                            <div className="space-y-2.5">
+                                <div className="flex items-center gap-2">
+                                    <Palmtree size={14} className="text-emerald-700 dark:text-emerald-400" />
+                                    <h2 className="text-xs font-bold tracking-wider text-foreground uppercase">
+                                        Vacation Rentals Overview ({vacationRentals.length} Properties)
+                                    </h2>
+                                </div>
+                                <VacationOperationsRates rentals={vacationRentals} viewMode="dashboard" />
+                            </div>
+                        </div>
+                    )}
+
+                    {ratesSubTab === "hotels" && <HotelOperationsRates hotels={hotels} viewMode="table" />}
+                    {ratesSubTab === "vacation" && <VacationOperationsRates rentals={vacationRentals} viewMode="table" />}
+                    {ratesSubTab === "coupons" && <HotelOperationsRates hotels={hotels} viewMode="coupons" />}
+                    {ratesSubTab === "settings" && <HotelOperationsRates hotels={hotels} viewMode="settings" />}
+                </div>
+            ) : (
+            <div className="space-y-5">
+                <div className="flex items-center gap-2 border-b border-border pb-2 overflow-x-auto">
+                    <button
+                        type="button"
+                        onClick={() => setOpStreamTab("hotel")}
+                        className={`px-3.5 py-1.5 text-xs font-semibold rounded-sm transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
+                            opStreamTab === "hotel"
+                                ? "bg-primary text-primary-foreground dark:bg-indigo-600 shadow-xs"
+                                : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
+                        }`}
+                    >
+                        <HotelIcon size={13} />
+                        <span>Hotels</span>
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setOpStreamTab("vacation_rental")}
+                        className={`px-3.5 py-1.5 text-xs font-semibold rounded-sm transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
+                            opStreamTab === "vacation_rental"
+                                ? "bg-primary text-primary-foreground dark:bg-indigo-600 shadow-xs"
+                                : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
+                        }`}
+                    >
+                        <Palmtree size={13} />
+                        <span>Vacation Rentals</span>
+                    </button>
+                </div>
+
+                {opStreamTab === "hotel" && (
+                    <div className="space-y-4">
                         {activeOp === "calendar" && <HotelOperationsCalendar hotels={hotels} />}
-                        {activeOp === "rates" && <HotelOperationsRates hotels={hotels} />}
                         {activeOp === "guests" && <HotelOperationsGuests hotels={hotels} />}
                         {activeOp === "housekeeping" && <HotelOperationsHousekeeping hotels={hotels} />}
                         {activeOp === "billing" && <HotelOperationsBilling hotels={hotels} />}
@@ -304,18 +349,9 @@ export default function OperationsDashboard({ op }: OperationsDashboardProps = {
                     </div>
                 )}
 
-                {(activeStream === "vacation_rental" || activeStream === "all") && (
+                {opStreamTab === "vacation_rental" && (
                     <div className="space-y-4">
-                        {activeStream === "all" && (
-                            <div className="flex items-center gap-2 pb-2 border-b border-border/70 pt-2">
-                                <Palmtree size={15} className="text-emerald-700 dark:text-emerald-400" />
-                                <h2 className="text-sm font-bold tracking-tight text-foreground uppercase">
-                                    Vacation Rentals Operations ({vacationRentals.length} Properties)
-                                </h2>
-                            </div>
-                        )}
                         {activeOp === "calendar" && <VacationOperationsCalendar rentals={vacationRentals} />}
-                        {activeOp === "rates" && <VacationOperationsRates rentals={vacationRentals} />}
                         {activeOp === "guests" && <VacationOperationsGuests rentals={vacationRentals} />}
                         {activeOp === "housekeeping" && <VacationOperationsHousekeeping rentals={vacationRentals} />}
                         {activeOp === "billing" && <VacationOperationsBilling rentals={vacationRentals} />}
@@ -323,6 +359,7 @@ export default function OperationsDashboard({ op }: OperationsDashboardProps = {
                     </div>
                 )}
             </div>
+            )}
         </div>
     );
 }

@@ -756,7 +756,8 @@ export default function HotelRoomEditModal({
                                 />
                             </div>
 
-                            {/* Photo Uploads */}
+                            {/* Photo Uploads (Create mode only; Edit is data-only) */}
+                            {!initialData && (
                             <div className="space-y-2.5 pt-1">
                                 <div className="flex items-center justify-between">
                                     <Label className="text-xs font-semibold">Room Showcase Photos</Label>
@@ -836,6 +837,7 @@ export default function HotelRoomEditModal({
                                     </span>
                                 </Button>
                             </div>
+                            )}
                         </div>
                     </div>
 

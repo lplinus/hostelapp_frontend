@@ -37,6 +37,7 @@ import {
     Sparkles,
     Receipt,
     BarChart3,
+    Wallet,
 } from 'lucide-react';
 
 import { useAuth } from '@/hooks/useAuth';
@@ -379,6 +380,33 @@ function DashboardSidebarContent() {
                             ]}
                             closeMobile={() => setIsOpenMobile(false)}
                         />
+
+                        {/* 4. FINANCIAL */}
+                        {showFull && (
+                            <p className="px-3 pt-3.5 pb-1.5 text-[10px] font-bold text-[#8C827A] uppercase tracking-wider">
+                                Financial
+                            </p>
+                        )}
+
+                        <SidebarDropdown
+                            label="Financials"
+                            icon={Wallet}
+                            pathname={pathname}
+                            searchParams={searchParams}
+                            showFull={showFull}
+                            items={[
+                                { label: "Hotel Financials", href: "/financials/hotels", icon: Hotel },
+                                { label: "Vacation Financials", href: "/financials/vacation", icon: Palmtree },
+                            ]}
+                            closeMobile={() => setIsOpenMobile(false)}
+                        />
+
+                        {/* 5. OTHERS */}
+                        {showFull && (
+                            <p className="px-3 pt-3.5 pb-1.5 text-[10px] font-bold text-[#8C827A] uppercase tracking-wider">
+                                Others
+                            </p>
+                        )}
 
                         <SidebarLink
                             href="/ratingreview"

@@ -138,7 +138,9 @@ export interface LiveMealPlan {
 
 export interface LiveSeasonalMultiplier {
     id: number | string;
+    stream?: "hotel" | "vacation_rental";
     hotel?: string | null;
+    vacation_rental?: string | null;
     name: string;
     multiplier: string;
     dates: string;
@@ -149,7 +151,9 @@ export interface LiveSeasonalMultiplier {
 
 export interface LiveMinStayRule {
     id: number | string;
+    stream?: "hotel" | "vacation_rental";
     hotel?: string | null;
+    vacation_rental?: string | null;
     standard_min_nights: number;
     weekend_min_nights: number;
     created_at?: string;
@@ -158,7 +162,9 @@ export interface LiveMinStayRule {
 
 export interface LivePromoCoupon {
     id: number | string;
+    stream?: "hotel" | "vacation_rental";
     hotel?: string | null;
+    vacation_rental?: string | null;
     code: string;
     discount: string;
     min_nights: number;

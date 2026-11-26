@@ -1,9 +1,11 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Trash2 } from "lucide-react";
+import HotelPhotoModal from "../hotel-photo-modal";
+import { deleteHotelImage } from "@/services/hotelservices/hotel.service";
 import { Button } from "@/components/ui/button";
 import {
     Dialog,
@@ -45,6 +47,35 @@ export default function HotelRoomsUnitsTab({
     const [isEditModalOpen, setIsEditModalOpen] = useState(false);
     const [roomToDelete, setRoomToDelete] = useState<HotelRoomListItem | null>(null);
     const [editingRoomData, setEditingRoomData] = useState<HotelRoomFormData | null>(null);
+    const [photoModalHotelId, setPhotoModalHotelId] = useState<string | null>(null);
+    const photoFormRef = useRef<HTMLFormElement | null>(null);
+
+    const photoModalHotel = useMemo(
+        () => hotels.find((h) => h.id === photoModalHotelId) ?? null,
+        [hotels, photoModalHotelId]
+    );
+
+    const photoUploadMutation = useMutation({
+        mutationFn: uploadHotelImages,
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ["myHotelsList"] });
+            queryClient.invalidateQueries({ queryKey: ["hotelRoomTypes"] });
+            toast.success("Photos uploaded successfully!");
+        },
+        onError: (err: any) => {
+            toast.error(err?.response?.data?.detail || "Failed to upload photos.");
+        },
+    });
+
+    const photoDeleteMutation = useMutation({
+        mutationFn: deleteHotelImage,
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ["myHotelsList"] });
+            queryClient.invalidateQueries({ queryKey: ["hotelRoomTypes"] });
+            toast.success("Photo deleted.");
+        },
+        onError: () => toast.error("Failed to delete photo."),
+    });
 
     const propertyOptions: HotelPropertyOption[] = useMemo(() => {
         return hotels.map((h) => ({
@@ -317,6 +348,7 @@ export default function HotelRoomsUnitsTab({
                 onAddRoom={handleAddRoom}
                 onEditRoom={handleEditRoom}
                 onDeleteRoom={handleDeleteRoom}
+                onManagePhotos={(room) => setPhotoModalHotelId(room.propertyId)}
                 onToggleAvailability={handleToggleAvailability}
                 togglingRoomId={togglingRoomId}
                 onToggleBreakfast={handleToggleBreakfast}
@@ -369,6 +401,23 @@ export default function HotelRoomsUnitsTab({
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
+            <HotelPhotoModal
+                photoModalHotel={photoModalHotel}
+                setPhotoModalHotel={(val) => {
+                    if (typeof val === "function") {
+                        const next = val(photoModalHotel);
+                        setPhotoModalHotelId(next ? next.id : null);
+                    } else {
+                        setPhotoModalHotelId(val ? val.id : null);
+                    }
+                }}
+                photoFormRef={photoFormRef}
+                photoPreviews={{ image: null, image2: null, image3: null, image4: null, image5: null }}
+                handleGalleryImageChange={() => {}}
+                handleGalleryUploadSubmit={() => {}}
+                photoUploadMutation={photoUploadMutation}
+                photoDeleteMutation={photoDeleteMutation}
+            />
         </div>
     );
 }

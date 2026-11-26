@@ -29,7 +29,7 @@ export default function HotelCard({ hotel }: HotelCardProps) {
     const imageUrl = primaryImg?.image || null;
 
     // Price formatting
-    const priceNum = parseFloat(hotel.starting_price_per_night || "0");
+    const priceNum = parseFloat(hotel.dynamic_starting_price_per_night || hotel.starting_price_per_night || "0");
     const formattedPrice = priceNum > 0 ? `₹${priceNum.toLocaleString("en-IN")}` : "Rates on Request";
 
     // Star rating generator (up to 5 stars)

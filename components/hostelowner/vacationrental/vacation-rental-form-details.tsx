@@ -91,7 +91,8 @@ export default function VacationRentalFormDetails({
                 </CardContent>
             </Card>
 
-            {/* Section 9: Property Photos */}
+            {/* Section 9: Property Photos (Create mode only; Edit is data-only) */}
+            {!editingRental && (
             <Card className="border shadow-xs rounded-lg sm:rounded-xl p-0 py-0 gap-0">
                 <CardContent className="p-5 sm:p-6 space-y-5">
                     <div className="border-b pb-2 flex items-center justify-between">
@@ -100,54 +101,19 @@ export default function VacationRentalFormDetails({
                             <span>9. Property Photos</span>
                         </h3>
                         <span className="text-xs text-muted-foreground">
-                            {editingRental ? `${editingRental.images?.length || 0} Present • ${formImageFiles.length} New` : `${formImageFiles.length} photos selected`}
+                            {`${formImageFiles.length} photos selected`}
                         </span>
                     </div>
-
-                    {/* Present / Existing Photos (Edit mode) */}
-                    {editingRental && (
-                        <div className="space-y-3 pb-4 border-b border-slate-200/80">
-                            <div className="flex items-center justify-between">
-                                <div className="space-y-0.5">
-                                    <h4 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                                        <span>Present Property Photos</span>
-                                        <Badge variant="outline" className="text-[10px] px-1.5 py-0 font-bold border-indigo-200 text-[#312E81]">{editingRental.images?.length || 0} active</Badge>
-                                    </h4>
-                                    <p className="text-[11px] text-muted-foreground">Photos currently published and displayed to guests for this vacation rental.</p>
-                                </div>
-                            </div>
-                            {editingRental.images && editingRental.images.length > 0 ? (
-                                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
-                                    {editingRental.images.map((img, index) => {
-                                        const imgUrl = toLocalMediaPath(img.image);
-                                        return (
-                                            <div key={img.id || index} className="relative h-24 rounded-lg overflow-hidden border border-slate-200 shadow-2xs group bg-slate-100">
-                                                {imgUrl ? (<Image src={imgUrl} alt={img.caption || `Property photo ${index + 1}`} fill className="object-cover" />) : null}
-                                                {img.is_primary && (<span className="absolute bottom-1.5 left-1.5 bg-[#312E81] text-white text-[9px] font-bold px-1.5 py-0.5 rounded shadow-xs">Cover</span>)}
-                                                <button type="button" onClick={() => setPhotoToDeleteId(img.id)} title="Delete photo" className="absolute top-1.5 right-1.5 bg-black/75 hover:bg-rose-600 text-white rounded-md p-1 transition-colors shadow-xs cursor-pointer opacity-90 group-hover:opacity-100">
-                                                    <Trash2 size={12} />
-                                                </button>
-                                            </div>
-                                        );
-                                    })}
-                                </div>
-                            ) : (
-                                <div className="p-4 rounded-lg bg-slate-50 border border-dashed border-slate-200 text-center">
-                                    <p className="text-xs text-muted-foreground">No photos currently uploaded yet. Select files below to add property photos.</p>
-                                </div>
-                            )}
-                        </div>
-                    )}
 
                     {/* Upload New / Additional Photos */}
                     <div className="space-y-3">
                         <div className="space-y-0.5">
-                            <h4 className="text-xs font-bold text-slate-800">{editingRental ? "Upload Additional Photos" : "Add Property Photos"}</h4>
+                            <h4 className="text-xs font-bold text-slate-800">Add Property Photos</h4>
                             <p className="text-[11px] text-muted-foreground">Upload exterior, living room, bedrooms, bathrooms, and terrace views. Supports JPG, PNG, WEBP.</p>
                         </div>
                         <label className="border-2 border-dashed border-slate-200 rounded-lg p-5 flex flex-col items-center justify-center cursor-pointer hover:border-[#312E81] hover:bg-indigo-50/20 transition-all">
                             <Upload size={22} className="text-[#312E81] mb-1.5" />
-                            <span className="text-xs sm:text-sm font-semibold text-slate-800">Click to select {editingRental ? "more photos" : "property photos"}</span>
+                            <span className="text-xs sm:text-sm font-semibold text-slate-800">Click to select property photos</span>
                             <span className="text-[11px] text-muted-foreground mt-0.5">High-resolution landscape photos look best</span>
                             <input type="file" multiple accept="image/*" className="hidden" onChange={handleFormImageSelect} />
                         </label>
@@ -169,6 +135,7 @@ export default function VacationRentalFormDetails({
                     </div>
                 </CardContent>
             </Card>
+            )}
 
             {/* Bottom Action Row */}
             <div className="sticky bottom-4 z-20 flex items-center justify-between gap-3 p-4 bg-white/95 backdrop-blur-md border border-slate-200 rounded-lg sm:rounded-xl shadow-lg">

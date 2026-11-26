@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useEffect } from "react";
+import { useState, useRef, useEffect } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { toLocalMediaPath, cn } from "@/lib/utils";
@@ -18,7 +18,16 @@ import {
     ChevronRight,
     Layers,
     Image as ImageIcon,
+    LayoutGrid,
+    Table2,
+    MapPin,
+    Pencil,
+    Trash2,
 } from "lucide-react";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { CustomStarIcon } from "@/components/ui/custom-icons";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import type { Hotel } from "@/types/hotel.types";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -56,6 +65,8 @@ interface HotelOwnerManagementProps {
 
 export default function HotelOwnerManagement({ initialTab }: HotelOwnerManagementProps = {}) {
     const h = useHotelManagement(initialTab);
+    const [viewMode, setViewMode] = useState<"grid" | "table">("grid");
+    const [tableDeleteTarget, setTableDeleteTarget] = useState<Hotel | null>(null);
     const hotelFormRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
@@ -68,30 +79,72 @@ export default function HotelOwnerManagement({ initialTab }: HotelOwnerManagemen
     }, [h.isCreating, h.editingHotel]);
 
     return (
-        <div className="space-y-6">
-            {/* Top Tabs */}
-            <div className="flex items-center justify-between border-b border-border/80 pb-2.5 sm:pb-3 mb-4 sm:mb-6">
-                <div className="flex items-center gap-1.5 p-1 bg-muted/60 rounded-lg border border-border/80 shadow-2xs w-full sm:w-auto max-w-full overflow-x-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden scroll-smooth [-webkit-overflow-scrolling:touch]">
-                    <button type="button" onClick={() => h.handleTabChange("properties")} className={cn("flex items-center gap-1.5 sm:gap-2 px-2 sm:px-4 py-2 rounded-md text-xs sm:text-sm font-semibold transition-all cursor-pointer flex-1 sm:flex-none justify-center min-w-0 sm:shrink-0 whitespace-nowrap", h.activeTab === "properties" ? "bg-white dark:bg-card text-foreground font-bold shadow-xs border border-border" : "text-muted-foreground hover:text-foreground hover:bg-slate-100/70 dark:hover:bg-slate-800")}>
-                        <Building2 size={15} className={h.activeTab === "properties" ? "text-[#312E81] dark:text-indigo-400" : ""} />
-                        <span className="sm:hidden">Hotels</span><span className="hidden sm:inline">Hotel Properties</span>
-                        <span className={cn("text-[10px] px-1.5 py-0.5 rounded-md font-bold transition-colors", h.activeTab === "properties" ? "bg-indigo-50 text-[#312E81] dark:bg-indigo-950 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800" : "bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300")}>{h.isMounted ? h.hotels.length : 0}</span>
-                    </button>
-
-                    <button type="button" onClick={() => h.handleTabChange("rooms")} className={cn("flex items-center gap-1.5 sm:gap-2 px-2 sm:px-4 py-2 rounded-md text-xs sm:text-sm font-semibold transition-all cursor-pointer flex-1 sm:flex-none justify-center min-w-0 sm:shrink-0 whitespace-nowrap", h.activeTab === "rooms" ? "bg-white dark:bg-card text-foreground font-bold shadow-xs border border-border" : "text-muted-foreground hover:text-foreground hover:bg-slate-100/70 dark:hover:bg-slate-800")}>
-                        <BedDouble size={15} className={h.activeTab === "rooms" ? "text-[#312E81] dark:text-indigo-400" : ""} />
-                        <span className="sm:hidden">Rooms</span><span className="hidden sm:inline">Rooms & Units</span>
-                        <span className={cn("text-[10px] px-1.5 py-0.5 rounded-md font-bold transition-colors", h.activeTab === "rooms" ? "bg-[#312E81] text-white" : "bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300")}>{h.isMounted ? h.totalRoomsCount : 0}</span>
-                    </button>
-
-                    <button type="button" onClick={() => h.handleTabChange("bookings")} className={cn("flex items-center gap-1.5 sm:gap-2 px-2 sm:px-4 py-2 rounded-md text-xs sm:text-sm font-semibold transition-all cursor-pointer flex-1 sm:flex-none justify-center min-w-0 sm:shrink-0 whitespace-nowrap", h.activeTab === "bookings" ? "bg-white dark:bg-card text-foreground font-bold shadow-xs border border-border" : "text-muted-foreground hover:text-foreground hover:bg-slate-100/70 dark:hover:bg-slate-800")}>
-                        <Calendar size={15} className={h.activeTab === "bookings" ? "text-[#312E81] dark:text-indigo-400" : ""} />
-                        <span className="sm:hidden">Bookings</span><span className="hidden sm:inline">Hotel Bookings</span>
-                        {h.hotelBookings.length > 0 && (
-                            <span className={cn("text-[10px] px-1.5 py-0.5 rounded-md font-bold transition-colors", h.activeTab === "bookings" ? "bg-indigo-50 text-[#312E81] dark:bg-indigo-950 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800" : "bg-indigo-100 dark:bg-indigo-950 text-[#312E81] dark:text-indigo-300")}>{h.hotelBookings.length}</span>
-                        )}
-                    </button>
+        <div className="space-y-5">
+            {/* Top Header */}
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3.5 bg-card p-4 sm:p-4.5 rounded-lg border border-border/80 shadow-2xs">
+                <div className="space-y-0.5">
+                    <div className="flex items-center gap-2 mb-1">
+                        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-sm text-[11px] font-semibold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+                            <Sparkles size={11} className="text-amber-500" />Hotel Management
+                        </span>
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm text-[11px] font-medium bg-muted text-muted-foreground border">Property Portfolio</span>
+                    </div>
+                    <h1 className="text-lg sm:text-xl font-bold tracking-tight text-foreground">Hotels & Luxury Suites</h1>
+                    <p className="text-xs text-muted-foreground">Add and manage your boutique hotels, suites, per-night tariffs, photos, and inventory.</p>
                 </div>
+                <div className="flex items-center gap-2">
+                    <Button variant="outline" size="sm" onClick={() => h.refetch()} disabled={h.isRefetching} className="gap-1.5 text-xs font-semibold rounded-md h-8 px-3 cursor-pointer">
+                        <RefreshCw size={12} className={h.isRefetching ? "animate-spin" : ""} />Refresh
+                    </Button>
+                    {h.activeTab === "properties" && (
+                        <Button size="sm" onClick={() => { if (h.isCreating) { h.setIsCreating(false); h.setEditingHotel(null); } else { h.resetForm(); h.setIsCreating(true); } }} className={`gap-1.5 text-xs text-white font-semibold rounded-md shadow-2xs h-8 px-3.5 transition-all cursor-pointer ${h.isCreating ? "bg-muted-foreground hover:bg-muted-foreground/90" : "bg-[#312E81] hover:bg-[#252269] active:bg-[#1E1B4B]"}`}>
+                            {h.isCreating ? (<><X size={13} /> Cancel</>) : (<><Plus size={13} /> Add Hotel</>)}
+                        </Button>
+                    )}
+                </div>
+            </div>
+
+            {/* Navigation Tabs (Directly Below Header) */}
+            <div className="flex items-center gap-2 border-b border-border pb-2 overflow-x-auto">
+                <button
+                    type="button"
+                    onClick={() => h.handleTabChange("properties")}
+                    className={cn(
+                        "px-3.5 py-1.5 text-xs font-semibold rounded-sm transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap",
+                        h.activeTab === "properties"
+                            ? "bg-primary text-primary-foreground dark:bg-indigo-600 shadow-xs"
+                            : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
+                    )}
+                >
+                    <Building2 size={13} />
+                    <span className="sm:hidden">Hotels</span><span className="hidden sm:inline">Hotel Properties</span>
+                </button>
+                <button
+                    type="button"
+                    onClick={() => h.handleTabChange("rooms")}
+                    className={cn(
+                        "px-3.5 py-1.5 text-xs font-semibold rounded-sm transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap",
+                        h.activeTab === "rooms"
+                            ? "bg-primary text-primary-foreground dark:bg-indigo-600 shadow-xs"
+                            : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
+                    )}
+                >
+                    <BedDouble size={13} />
+                    <span className="sm:hidden">Rooms</span><span className="hidden sm:inline">Rooms &amp; Units</span>
+                </button>
+                <button
+                    type="button"
+                    onClick={() => h.handleTabChange("bookings")}
+                    className={cn(
+                        "px-3.5 py-1.5 text-xs font-semibold rounded-sm transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap",
+                        h.activeTab === "bookings"
+                            ? "bg-primary text-primary-foreground dark:bg-indigo-600 shadow-xs"
+                            : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
+                    )}
+                >
+                    <Calendar size={13} />
+                    <span className="sm:hidden">Bookings</span><span className="hidden sm:inline">Hotel Bookings</span>
+                </button>
             </div>
 
             {h.isSwitchingTab ? (
@@ -119,28 +172,6 @@ export default function HotelOwnerManagement({ initialTab }: HotelOwnerManagemen
                 <HotelRoomsUnitsTab hotels={h.hotels} initialSelectedPropertyId={h.selectedHotelForRooms} onRefresh={() => h.refetch()} isRefetching={h.isRefetching} />
             ) : (
                 <>
-                    {/* Top Header */}
-                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-3.5 bg-card p-4 sm:p-4.5 rounded-lg border border-border/80 shadow-2xs">
-                        <div className="space-y-0.5">
-                            <div className="flex items-center gap-2 mb-1">
-                                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-sm text-[11px] font-semibold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
-                                    <Sparkles size={11} className="text-amber-500" />Hotel Management
-                                </span>
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm text-[11px] font-medium bg-muted text-muted-foreground border">Property Portfolio</span>
-                            </div>
-                            <h1 className="text-lg sm:text-xl font-bold tracking-tight text-foreground">Hotels & Luxury Suites</h1>
-                            <p className="text-xs text-muted-foreground">Add and manage your boutique hotels, suites, per-night tariffs, photos, and inventory.</p>
-                        </div>
-                        <div className="flex items-center gap-2">
-                            <Button variant="outline" size="sm" onClick={() => h.refetch()} disabled={h.isRefetching} className="gap-1.5 text-xs font-semibold rounded-md h-8 px-3">
-                                <RefreshCw size={12} className={h.isRefetching ? "animate-spin" : ""} />Refresh
-                            </Button>
-                            <Button size="sm" onClick={() => { if (h.isCreating) { h.setIsCreating(false); h.setEditingHotel(null); } else { h.resetForm(); h.setIsCreating(true); } }} className={`gap-1.5 text-xs text-white font-semibold rounded-md shadow-2xs h-8 px-3.5 transition-all ${h.isCreating ? "bg-muted-foreground hover:bg-muted-foreground/90" : "bg-[#312E81] hover:bg-[#252269] active:bg-[#1E1B4B]"}`}>
-                                {h.isCreating ? (<><X size={13} /> Cancel</>) : (<><Plus size={13} /> Add Hotel</>)}
-                            </Button>
-                        </div>
-                    </div>
-
                     {/* KPI Cards */}
                     <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
                         <Card className="border border-border/70 rounded-md bg-card shadow-2xs">
@@ -215,10 +246,43 @@ export default function HotelOwnerManagement({ initialTab }: HotelOwnerManagemen
                                 </SelectContent>
                             </Select>
                         </div>
-                        <div className="relative w-full sm:w-72">
-                            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                            <Input placeholder="Search hotel name, area, or address..." value={h.searchQuery} onChange={(e) => h.setSearchQuery(e.target.value)} className="pl-9 text-xs h-9 bg-card border-border/50" />
-                            {h.searchQuery && (<button onClick={() => h.setSearchQuery("")} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"><X size={13} /></button>)}
+                        <div className="flex items-center gap-2 w-full sm:w-auto">
+                            <div className="relative flex-1 sm:w-72">
+                                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                                <Input placeholder="Search hotel name, area, or address..." value={h.searchQuery} onChange={(e) => h.setSearchQuery(e.target.value)} className="pl-9 text-xs h-9 bg-card border-border/50" />
+                                {h.searchQuery && (<button onClick={() => h.setSearchQuery("")} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"><X size={13} /></button>)}
+                            </div>
+
+                            <div className="inline-flex items-center p-0.5 rounded-lg border border-border/80 bg-card shadow-2xs shrink-0">
+                                <button
+                                    type="button"
+                                    onClick={() => setViewMode("grid")}
+                                    className={cn(
+                                        "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer",
+                                        viewMode === "grid"
+                                            ? "bg-[#312E81] text-white shadow-2xs"
+                                            : "text-muted-foreground hover:text-foreground"
+                                    )}
+                                    title="Grid View"
+                                >
+                                    <LayoutGrid size={13} />
+                                    <span className="hidden sm:inline">Grid</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setViewMode("table")}
+                                    className={cn(
+                                        "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer",
+                                        viewMode === "table"
+                                            ? "bg-[#312E81] text-white shadow-2xs"
+                                            : "text-muted-foreground hover:text-foreground"
+                                    )}
+                                    title="Table View"
+                                >
+                                    <Table2 size={13} />
+                                    <span className="hidden sm:inline">Table</span>
+                                </button>
+                            </div>
                         </div>
                     </div>
 
@@ -238,7 +302,7 @@ export default function HotelOwnerManagement({ initialTab }: HotelOwnerManagemen
                                 <Button size="sm" onClick={() => { h.resetForm(); h.setIsCreating(true); }} className="text-xs bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white gap-1.5 shadow-sm font-medium"><Plus size={14} /> Add Hotel Now</Button>
                             </div>
                         </Card>
-                    ) : (
+                    ) : viewMode === "grid" ? (
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
                             {h.filteredHotels.map((hotel) => (
                                 <HotelCard
@@ -251,6 +315,138 @@ export default function HotelOwnerManagement({ initialTab }: HotelOwnerManagemen
                                     deleteMutation={h.deleteMutation}
                                 />
                             ))}
+                        </div>
+                    ) : (
+                        <div className="overflow-x-auto rounded-xl border border-border/80 bg-card shadow-2xs">
+                            <Table>
+                                <TableHeader className="bg-muted/40">
+                                    <TableRow className="hover:bg-transparent border-border/70">
+                                        <TableHead className="px-4 py-3 text-[11px] font-bold uppercase tracking-wider w-12">S.No</TableHead>
+                                        <TableHead className="px-4 py-3 text-[11px] font-bold uppercase tracking-wider">Hotel</TableHead>
+                                        <TableHead className="px-4 py-3 text-[11px] font-bold uppercase tracking-wider">Hotel Type</TableHead>
+                                        <TableHead className="px-4 py-3 text-[11px] font-bold uppercase tracking-wider">Star Rating</TableHead>
+                                        <TableHead className="px-4 py-3 text-[11px] font-bold uppercase tracking-wider">Location</TableHead>
+                                        <TableHead className="px-4 py-3 text-[11px] font-bold uppercase tracking-wider">Starting Rate</TableHead>
+                                        <TableHead className="px-4 py-3 text-[11px] font-bold uppercase tracking-wider">Rooms</TableHead>
+                                        <TableHead className="px-4 py-3 text-[11px] font-bold uppercase tracking-wider">Status</TableHead>
+                                        <TableHead className="px-4 py-3 text-[11px] font-bold uppercase tracking-wider">Photos</TableHead>
+                                        <TableHead className="px-4 py-3 text-right text-[11px] font-bold uppercase tracking-wider">Actions</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody className="divide-y divide-border/60">
+                                    {h.filteredHotels.map((hotel, idx) => {
+                                        const roomCount = hotel.room_types?.length || 0;
+                                        const imagesCount = hotel.images?.length || 0;
+                                        const startingPrice = hotel.starting_price_per_night
+                                            ? `₹${parseFloat(hotel.starting_price_per_night).toLocaleString()}`
+                                            : "Rates on request";
+
+                                        return (
+                                            <TableRow key={hotel.id} className="hover:bg-muted/30 transition-colors">
+                                                <TableCell className="px-4 py-3.5 text-xs font-semibold text-muted-foreground tabular-nums">
+                                                    {idx + 1}
+                                                </TableCell>
+                                                <TableCell className="px-4 py-3.5">
+                                                    <span className="text-xs font-bold text-foreground whitespace-nowrap">
+                                                        {hotel.name}
+                                                    </span>
+                                                </TableCell>
+                                                <TableCell className="px-4 py-3.5 whitespace-nowrap">
+                                                    <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-sm bg-[#312E81]/10 text-[#312E81] dark:bg-indigo-950/70 dark:text-indigo-300 border border-[#312E81]/20">
+                                                        {hotel.hotel_type_display || hotel.hotel_type || "Hotel"}
+                                                    </span>
+                                                </TableCell>
+                                                <TableCell className="px-4 py-3.5 whitespace-nowrap">
+                                                    <div className="flex items-center gap-1.5" title={`${hotel.star_rating || 5} Star Hotel`}>
+                                                        <div className="flex items-center gap-0.5">
+                                                            {Array.from({ length: 5 }).map((_, i) => (
+                                                                <CustomStarIcon
+                                                                    key={i}
+                                                                    className="w-3 h-3 shrink-0"
+                                                                    fill={i < (hotel.star_rating || 5) ? "#070707" : "#CBD5E1"}
+                                                                />
+                                                            ))}
+                                                        </div>
+                                                        <span className="text-[11px] font-bold text-foreground">
+                                                            {hotel.star_rating || 5} Star
+                                                        </span>
+                                                    </div>
+                                                </TableCell>
+                                                <TableCell className="px-4 py-3.5 text-xs text-muted-foreground">
+                                                    <div className="flex items-center gap-1 max-w-[200px]">
+                                                        <MapPin size={12} className="shrink-0 text-[#312E81] dark:text-indigo-400" />
+                                                        <span className="truncate">
+                                                            {hotel.area_name ? `${hotel.area_name}, ` : ""}{hotel.city_name || "City"}
+                                                        </span>
+                                                    </div>
+                                                </TableCell>
+                                                <TableCell className="px-4 py-3.5 whitespace-nowrap">
+                                                    <span className="text-xs font-extrabold text-[#312E81] dark:text-indigo-400">
+                                                        {startingPrice}
+                                                    </span>
+                                                    {hotel.starting_price_per_night && (
+                                                        <span className="text-[10px] text-muted-foreground"> / nt</span>
+                                                    )}
+                                                </TableCell>
+                                                <TableCell className="px-4 py-3.5 whitespace-nowrap text-xs text-muted-foreground">
+                                                    {roomCount} {roomCount === 1 ? "Category" : "Categories"}
+                                                </TableCell>
+                                                <TableCell className="px-4 py-3.5 whitespace-nowrap">
+                                                    <span className={`text-[10px] px-2 py-0.5 font-bold uppercase rounded-sm ${hotel.is_active ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25" : "bg-muted text-muted-foreground border border-border"}`}>
+                                                        {hotel.is_active ? "Active" : "Draft"}
+                                                    </span>
+                                                </TableCell>
+                                                <TableCell className="px-4 py-3.5 whitespace-nowrap">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => h.setPhotoModalHotel(hotel)}
+                                                        className="inline-flex items-center gap-1 text-xs font-medium text-[#312E81] dark:text-indigo-400 hover:underline cursor-pointer"
+                                                    >
+                                                        <ImageIcon size={12} />
+                                                        <span>{imagesCount} Photos</span>
+                                                    </button>
+                                                </TableCell>
+                                                <TableCell className="px-4 py-3.5 whitespace-nowrap text-right">
+                                                    <div className="flex items-center justify-end gap-1.5">
+                                                        <Button
+                                                            size="sm"
+                                                            onClick={() => { h.setSelectedHotelForRooms(hotel.id); h.handleTabChange("rooms"); }}
+                                                            className="h-7.5 px-2.5 text-[11px] font-semibold gap-1 bg-[#312E81] text-white hover:bg-[#1E1B4B] rounded-md cursor-pointer transition-colors"
+                                                            title="Manage Rooms & Units"
+                                                        >
+                                                            <BedDouble size={12} /><span>Rooms</span>
+                                                        </Button>
+                                                        <Button
+                                                            size="sm"
+                                                            onClick={() => h.setPhotoModalHotel(hotel)}
+                                                            className="h-7.5 px-2.5 text-[11px] font-semibold gap-1 bg-[#312E81] text-white hover:bg-[#1E1B4B] rounded-md cursor-pointer transition-colors"
+                                                            title="Manage Photos"
+                                                        >
+                                                            <ImageIcon size={12} /><span>Photos</span>
+                                                        </Button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => h.startEdit(hotel)}
+                                                            className="inline-flex items-center justify-center w-7.5 h-7.5 bg-indigo-50 text-[#312E81] border border-indigo-200/80 hover:!bg-black hover:!text-white hover:!border-black dark:bg-indigo-950/50 dark:text-indigo-300 dark:border-indigo-800/60 dark:hover:!bg-black dark:hover:!text-white rounded-md cursor-pointer transition-colors group/btn"
+                                                            title="Edit Hotel"
+                                                        >
+                                                            <Pencil size={12} className="group-hover/btn:text-white" />
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setTableDeleteTarget(hotel)}
+                                                            className="inline-flex items-center justify-center w-7.5 h-7.5 text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900 hover:bg-rose-600 hover:text-white hover:border-rose-600 dark:hover:bg-rose-600 dark:hover:text-white rounded-md cursor-pointer transition-colors"
+                                                            title="Delete Hotel"
+                                                        >
+                                                            <Trash2 size={12} />
+                                                        </button>
+                                                    </div>
+                                                </TableCell>
+                                            </TableRow>
+                                        );
+                                    })}
+                                </TableBody>
+                            </Table>
                         </div>
                     )}
                 </>
@@ -282,6 +478,41 @@ export default function HotelOwnerManagement({ initialTab }: HotelOwnerManagemen
                     onClose={() => h.setIsMapOpen(false)}
                 />
             )}
+
+            <Dialog open={!!tableDeleteTarget} onOpenChange={(open) => { if (!open) setTableDeleteTarget(null); }}>
+                <DialogContent className="max-w-md p-5 rounded-xl border border-border bg-card shadow-lg">
+                    <DialogHeader className="space-y-1.5">
+                        <DialogTitle className="text-sm font-bold flex items-center gap-2 text-foreground">
+                            <span className="w-7 h-7 rounded-md bg-rose-500/10 border border-rose-500/25 flex items-center justify-center shrink-0">
+                                <Trash2 size={14} className="text-rose-600" />
+                            </span>
+                            <span>Delete Hotel</span>
+                        </DialogTitle>
+                        <DialogDescription className="text-xs text-muted-foreground pl-9">
+                            Are you sure you want to remove &ldquo;{tableDeleteTarget?.name}&rdquo; from your portfolio?
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter className="pt-3 border-t border-border/60 gap-2">
+                        <Button type="button" variant="outline" size="sm" onClick={() => setTableDeleteTarget(null)} className="h-8 px-3.5 text-xs font-semibold rounded-sm cursor-pointer">
+                            Cancel
+                        </Button>
+                        <Button
+                            type="button"
+                            size="sm"
+                            disabled={h.deleteMutation.isPending}
+                            onClick={() => {
+                                if (tableDeleteTarget) {
+                                    h.deleteMutation.mutate(tableDeleteTarget.slug);
+                                    setTableDeleteTarget(null);
+                                }
+                            }}
+                            className="h-8 px-3.5 text-xs font-semibold rounded-sm bg-rose-600 hover:bg-rose-700 text-white cursor-pointer"
+                        >
+                            Remove
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </div>
     );
 }

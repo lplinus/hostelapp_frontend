@@ -65,6 +65,7 @@ export class APIClient {
             headers: { ...defaultHeaders, ...incomingHeaders },
             credentials: 'include' as RequestCredentials,
             redirect: isMutation ? 'manual' : 'follow',
+            ...(method === 'GET' ? { cache: 'no-store' as RequestCache } : {}),
             ...customOptions,
         };
 

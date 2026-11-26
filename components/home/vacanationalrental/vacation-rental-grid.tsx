@@ -48,10 +48,10 @@ export default function VacationRentalGrid({
         const list = [...rentals];
 
         if (sortBy === "price_asc") {
-            return list.sort((a, b) => parseFloat(a.price_per_night || "0") - parseFloat(b.price_per_night || "0"));
+            return list.sort((a, b) => parseFloat(a.dynamic_price_per_night || a.price_per_night || "0") - parseFloat(b.dynamic_price_per_night || b.price_per_night || "0"));
         }
         if (sortBy === "price_desc") {
-            return list.sort((a, b) => parseFloat(b.price_per_night || "0") - parseFloat(a.price_per_night || "0"));
+            return list.sort((a, b) => parseFloat(b.dynamic_price_per_night || b.price_per_night || "0") - parseFloat(a.dynamic_price_per_night || a.price_per_night || "0"));
         }
         if (sortBy === "rating") {
             return list.sort((a, b) => parseFloat(b.rating_avg || "0") - parseFloat(a.rating_avg || "0"));

@@ -202,12 +202,13 @@ export function useVacationRentalManagement() {
         rentalMutation.mutate(payload);
     };
 
-    const handleUploadPhotosToExisting = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const handleUploadPhotosToExisting = async (e: React.ChangeEvent<HTMLInputElement>, space: string = "other") => {
         if (!photoModalRental || !e.target.files?.length) return;
         const files = Array.from(e.target.files);
         setIsUploadingPhotos(true);
         const imgFormData = new FormData();
         imgFormData.append("rental", photoModalRental.id);
+        imgFormData.append("space", space);
         files.forEach((file) => { imgFormData.append("images", file); });
         try { await uploadVacationRentalImages(imgFormData); toast.success("Photos uploaded successfully!"); queryClient.invalidateQueries({ queryKey: ["myVacationRentalsList"] }); }
         catch (err: any) { toast.error(err?.response?.data?.detail || "Failed to upload photos."); }

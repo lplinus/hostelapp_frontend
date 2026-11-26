@@ -111,9 +111,12 @@ export interface HotelRoomType {
     description?: string;
     price_per_night?: string;
     base_price_per_night?: string;
+    dynamic_price_per_night?: string | null;
+    effective_price_per_night?: string;
     weekend_price_per_night?: string;
     tax_percentage?: string | number;
     total_rooms: number;
+    max_images?: number;
     rooms_available: number;
     max_adults: number;
     max_children: number;
@@ -146,6 +149,7 @@ export interface HotelRoomTypeInput {
     bed_type: string;
     base_price_per_night: string | number;
     total_rooms: number;
+    max_images?: number;
     rooms_available: number;
     max_adults: number;
     max_children: number;
@@ -171,6 +175,7 @@ export interface Hotel {
     short_description?: string;
     hotel_type: string;
     hotel_type_display?: string;
+    max_images?: number;
     star_rating: number;
     city: number;
     city_name?: string;
@@ -183,6 +188,7 @@ export interface Hotel {
     check_in_time: string;
     check_out_time: string;
     starting_price_per_night: string;
+    dynamic_starting_price_per_night?: string | null;
     amenities_list?: Array<{ id: number; name: string; icon?: string }>;
     cancellation_policy: string;
     allows_pets: boolean;

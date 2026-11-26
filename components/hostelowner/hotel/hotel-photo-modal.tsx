@@ -1,13 +1,21 @@
 "use client";
 
-import type { Hotel } from "@/types/hotel.types";
+import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import type { Hotel, HotelImage } from "@/types/hotel.types";
 import type { PhotoPreviews } from "./hotel-management-types";
 import type { UseMutationResult } from "@tanstack/react-query";
 import { toLocalMediaPath } from "@/lib/utils";
+import { authApiClient } from "@/lib/api/auth-client";
+import { uploadImagesDirectlyToCloud, type UploadProgressState } from "@/lib/direct-image-upload";
 import {
     Trash2,
     Image as ImageIcon,
     Upload,
+    BedDouble,
+    Building2,
+    Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -32,108 +40,237 @@ interface HotelPhotoModalProps {
 }
 
 export default function HotelPhotoModal({
-    photoModalHotel, setPhotoModalHotel, photoFormRef, photoPreviews,
-    handleGalleryImageChange, handleGalleryUploadSubmit,
-    photoUploadMutation, photoDeleteMutation,
+    photoModalHotel,
+    setPhotoModalHotel,
+    photoUploadMutation,
+    photoDeleteMutation,
 }: HotelPhotoModalProps) {
+    const queryClient = useQueryClient();
+    const [uploadProgress, setUploadProgress] = useState<UploadProgressState | null>(null);
+    const isBusy = !!uploadProgress || photoUploadMutation.isPending;
+
+    const hotelImages = photoModalHotel?.images || [];
+    const hotelMax = photoModalHotel?.max_images ?? 25;
+    const roomTypes = photoModalHotel?.room_types || [];
+    const generalImages = hotelImages.filter((img) => !img.room_type);
+    const isHotelFull = hotelImages.length >= hotelMax;
+
+    const handleSectionUpload = async (
+        e: React.ChangeEvent<HTMLInputElement>,
+        roomTypeId?: number
+    ) => {
+        if (!photoModalHotel || !e.target.files?.length) return;
+        const files = Array.from(e.target.files);
+        e.target.value = "";
+
+        try {
+            const { urls, provider, fallbackFiles } = await uploadImagesDirectlyToCloud({
+                files,
+                folder: `hotels/${photoModalHotel.slug || `hotel-${photoModalHotel.id}`}`,
+                onProgress: setUploadProgress,
+            });
+
+            if (urls.length > 0) {
+                await authApiClient.post("/api/hotels/images/", {
+                    hotel: photoModalHotel.id,
+                    ...(roomTypeId !== undefined ? { room_type: roomTypeId } : {}),
+                    image_urls: urls,
+                    provider,
+                });
+            }
+
+            if (fallbackFiles.length > 0) {
+                const fd = new FormData();
+                fd.append("hotel", photoModalHotel.id);
+                if (roomTypeId !== undefined) fd.append("room_type", String(roomTypeId));
+                fallbackFiles.forEach((f) => fd.append("images", f));
+                await photoUploadMutation.mutateAsync(fd);
+            } else {
+                queryClient.invalidateQueries({ queryKey: ["myHotelsList"] });
+                queryClient.invalidateQueries({ queryKey: ["hotelRoomTypes"] });
+                toast.success(`${urls.length} photo${urls.length === 1 ? "" : "s"} uploaded!`);
+            }
+        } catch (err: any) {
+            toast.error(err?.response?.data?.detail || err?.message || "Failed to upload photos.");
+        } finally {
+            setUploadProgress(null);
+        }
+    };
+
+    const renderPhotoGrid = (images: HotelImage[], emptyText: string) => {
+        if (images.length === 0) {
+            return (
+                <div className="p-3.5 rounded-lg border border-dashed border-border/80 bg-muted/20 text-center text-[11px] text-muted-foreground">
+                    {emptyText}
+                </div>
+            );
+        }
+
+        return (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                {images.map((img) => (
+                    <div
+                        key={img.id}
+                        className="relative rounded-lg overflow-hidden border border-border group bg-muted aspect-4/3"
+                    >
+                        <img
+                            src={toLocalMediaPath(img.image) || img.image}
+                            alt={img.caption || photoModalHotel?.name || "Hotel photo"}
+                            className="w-full h-full object-cover"
+                            onError={(e) => {
+                                const target = e.currentTarget;
+                                if (target.src.includes("ik.imagekit.io") && !target.src.includes("tr=")) {
+                                    target.src = `${target.src}${target.src.includes("?") ? "&" : "?"}tr=w-800,f-auto`;
+                                }
+                            }}
+                        />
+                        <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                            <Button
+                                type="button"
+                                size="icon"
+                                variant="destructive"
+                                className="w-7 h-7 rounded-full cursor-pointer"
+                                disabled={photoDeleteMutation.isPending}
+                                onClick={() => photoDeleteMutation.mutate(img.id)}
+                                title="Delete photo"
+                            >
+                                <Trash2 size={12} />
+                            </Button>
+                        </div>
+                        {img.is_primary && (
+                            <Badge className="absolute top-1.5 left-1.5 text-[9px] bg-[#312E81] text-white shadow-xs font-semibold">
+                                Primary
+                            </Badge>
+                        )}
+                    </div>
+                ))}
+            </div>
+        );
+    };
+
     return (
         <Dialog open={!!photoModalHotel} onOpenChange={(open) => !open && setPhotoModalHotel(null)}>
-            <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto scroll-smooth [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+            <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto scroll-smooth [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
                 {photoModalHotel && (
-                    <div>
-                        <DialogHeader className="border-b pb-3 mb-4">
+                    <div className="space-y-4">
+                        <DialogHeader className="border-b pb-3">
                             <DialogTitle className="text-base font-bold flex items-center gap-2">
                                 <ImageIcon size={18} className="text-[#312E81]" />
-                                Manage Photos: {photoModalHotel.name}
+                                <span>Manage Photos — {photoModalHotel.name}</span>
                             </DialogTitle>
                             <DialogDescription className="text-xs">
-                                Upload and organize high-resolution photos for this hotel listing.
+                                Auto-compressed on your device &amp; uploaded directly to cloud (max 3 MB/image, {hotelMax} total).
                             </DialogDescription>
                         </DialogHeader>
 
-                        <div className="space-y-5">
-                            {/* Existing Photos Grid */}
-                            <div className="space-y-2">
-                                <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                                    Current Photos ({photoModalHotel.images?.length || 0})
-                                </h4>
-
-                                {photoModalHotel.images && photoModalHotel.images.length > 0 ? (
-                                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                                        {photoModalHotel.images.map((img) => (
-                                            <div key={img.id} className="relative rounded-lg overflow-hidden border border-border group bg-muted aspect-4/3">
-                                                <img
-                                                    src={toLocalMediaPath(img.image) || img.image}
-                                                    alt={img.caption || photoModalHotel.name}
-                                                    className="w-full h-full object-cover"
-                                                    onError={(e) => {
-                                                        const target = e.currentTarget;
-                                                        if (target.src.includes("ik.imagekit.io") && !target.src.includes("tr=")) {
-                                                            target.src = `${target.src}${target.src.includes("?") ? "&" : "?"}tr=w-800,f-auto`;
-                                                        }
-                                                    }}
-                                                />
-                                                <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
-                                                    <Button size="icon" variant="destructive" className="w-7 h-7 rounded-full" disabled={photoDeleteMutation.isPending} onClick={() => photoDeleteMutation.mutate(img.id)}>
-                                                        <Trash2 size={12} />
-                                                    </Button>
-                                                </div>
-                                                {img.is_primary && (
-                                                    <Badge className="absolute top-1.5 left-1.5 text-[9px] bg-[#312E81] text-white shadow-xs font-semibold">Primary</Badge>
-                                                )}
-                                            </div>
-                                        ))}
-                                    </div>
-                                ) : (
-                                    <div className="p-4 rounded-lg bg-blue-50/60 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800 text-xs text-blue-800 dark:text-blue-200">
-                                        ℹ️ No uploaded photos found for this hotel. Please upload gallery images below.
-                                    </div>
-                                )}
+                        {uploadProgress && (
+                            <div className="flex items-center justify-between px-3.5 py-2.5 rounded-lg bg-[#312E81]/10 border border-[#312E81]/25 text-xs font-semibold text-[#312E81] dark:text-indigo-300">
+                                <span className="inline-flex items-center gap-2">
+                                    <Loader2 size={14} className="animate-spin" />
+                                    <span>
+                                        {uploadProgress.stage === "compressing"
+                                            ? `Compressing ${uploadProgress.total} image(s)...`
+                                            : uploadProgress.stage === "uploading"
+                                            ? `Uploading ${uploadProgress.completed} / ${uploadProgress.total} to cloud...`
+                                            : "Saving photos..."}
+                                    </span>
+                                </span>
+                                <span className="tabular-nums">
+                                    {uploadProgress.completed}/{uploadProgress.total}
+                                </span>
                             </div>
+                        )}
 
-                            {/* Upload New Images Form */}
-                            <div className="space-y-3 pt-3 border-t">
-                                <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                                    <Upload size={13} /> Upload New Photos
-                                </h4>
-
-                                <form ref={photoFormRef} onSubmit={handleGalleryUploadSubmit} className="space-y-3">
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                                        {["image", "image2", "image3", "image4", "image5"].map((fieldName, i) => (
-                                            <div key={fieldName} className="space-y-1">
-                                                <label className="text-[11px] font-medium text-foreground block">
-                                                    Photo {i + 1} {i === 0 ? "(Facade / Cover)" : ""}
-                                                </label>
-                                                <div className="flex items-center gap-2.5 p-2 rounded-lg border border-dashed hover:border-blue-500 bg-muted/20 transition-colors">
-                                                    <input type="file" name={fieldName} accept="image/*" onChange={handleGalleryImageChange} className="text-xs file:mr-2 file:py-1 file:px-2.5 file:rounded-md file:border-0 file:text-[11px] file:font-semibold file:bg-[#312E81]/10 file:text-[#312E81] hover:file:bg-[#312E81]/20 cursor-pointer flex-1" />
-                                                    <div className="w-10 h-10 rounded-md border border-slate-200 dark:border-slate-800 bg-background/80 overflow-hidden flex items-center justify-center shrink-0 shadow-2xs">
-                                                        {photoPreviews[fieldName] ? (
-                                                            <img src={photoPreviews[fieldName]!} alt="preview" className="w-full h-full object-cover" />
-                                                        ) : (
-                                                            <div className="flex flex-col items-center justify-center text-muted-foreground/35">
-                                                                <ImageIcon size={15} />
-                                                            </div>
-                                                        )}
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        ))}
-                                    </div>
-
-                                    <DialogFooter className="pt-2">
-                                        <Button type="button" variant="outline" size="sm" onClick={() => setPhotoModalHotel(null)} className="text-xs">Done</Button>
-                                        <Button type="submit" size="sm" disabled={photoUploadMutation.isPending} className="text-xs bg-[#312E81] hover:bg-[#252269] active:bg-[#1E1B4B] text-white gap-1.5 font-medium shadow-xs transition-all">
-                                            <Upload size={13} />
-                                            {photoUploadMutation.isPending ? "Uploading..." : "Upload Photos"}
-                                        </Button>
-                                    </DialogFooter>
-                                </form>
-                            </div>
+                        {/* Top Total Summary Bar */}
+                        <div className="flex items-center justify-between px-3.5 py-2.5 rounded-lg bg-muted/40 border border-border/80">
+                            <span className="text-xs font-semibold text-foreground">
+                                Total Property Photos: {hotelImages.length} / {hotelMax}
+                            </span>
+                            <span className="text-[11px] font-medium text-muted-foreground">
+                                {Math.max(0, hotelMax - hotelImages.length)} slots remaining
+                            </span>
                         </div>
+
+                        {/* General / Exterior Hotel Photos Section */}
+                        <div className="rounded-xl border border-border/80 bg-card p-3.5 space-y-3">
+                            <div className="flex items-center justify-between gap-2">
+                                <div className="flex items-center gap-2">
+                                    <Building2 size={14} className="text-[#312E81]" />
+                                    <h4 className="text-xs font-bold text-foreground">
+                                        General &amp; Exterior Photos ({generalImages.length})
+                                    </h4>
+                                </div>
+                                <label className={isHotelFull || isBusy ? "cursor-not-allowed opacity-60" : "cursor-pointer"}>
+                                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[#312E81] hover:bg-[#1E1B4B] text-white text-[11px] font-semibold transition-colors">
+                                        {isBusy ? <Loader2 size={12} className="animate-spin" /> : <Upload size={12} />}
+                                        <span>{isBusy ? "Uploading..." : isHotelFull ? "Limit Reached" : "Upload"}</span>
+                                    </span>
+                                    <input
+                                        type="file"
+                                        multiple
+                                        accept="image/*"
+                                        className="hidden"
+                                        disabled={isHotelFull || isBusy}
+                                        onChange={(e) => handleSectionUpload(e)}
+                                    />
+                                </label>
+                            </div>
+                            {renderPhotoGrid(generalImages, "No general hotel photos uploaded yet.")}
+                        </div>
+
+                        {/* Room-Wise Sections */}
+                        {roomTypes.length > 0 && (
+                            <div className="space-y-3">
+                                <h4 className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground px-0.5">
+                                    Room-Wise Photos
+                                </h4>
+                                {roomTypes.map((room) => {
+                                    const roomImages = hotelImages.filter((img) => img.room_type === room.id);
+                                    const roomMax = room.max_images ?? 5;
+                                    const isRoomFull = isHotelFull || roomImages.length >= roomMax;
+
+                                    return (
+                                        <div key={room.id} className="rounded-xl border border-border/80 bg-card p-3.5 space-y-3">
+                                            <div className="flex items-center justify-between gap-2">
+                                                <div className="flex items-center gap-2 min-w-0">
+                                                    <BedDouble size={14} className="text-[#312E81] shrink-0" />
+                                                    <h5 className="text-xs font-bold text-foreground truncate">
+                                                        {room.name}
+                                                    </h5>
+                                                    <Badge variant="outline" className="text-[10px] font-semibold shrink-0">
+                                                        {roomImages.length} / {roomMax}
+                                                    </Badge>
+                                                </div>
+                                                <label className={isRoomFull || isBusy ? "cursor-not-allowed opacity-60" : "cursor-pointer"}>
+                                                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[#312E81] hover:bg-[#1E1B4B] text-white text-[11px] font-semibold transition-colors">
+                                                        {isBusy ? <Loader2 size={12} className="animate-spin" /> : <Upload size={12} />}
+                                                        <span>{isBusy ? "Uploading..." : isRoomFull ? "Full" : "Upload"}</span>
+                                                    </span>
+                                                    <input
+                                                        type="file"
+                                                        multiple
+                                                        accept="image/*"
+                                                        className="hidden"
+                                                        disabled={isRoomFull || isBusy}
+                                                        onChange={(e) => handleSectionUpload(e, room.id)}
+                                                    />
+                                                </label>
+                                            </div>
+                                            {renderPhotoGrid(roomImages, `No photos uploaded for ${room.name} yet (max ${roomMax}).`)}
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        )}
+
+                        <DialogFooter className="pt-2 border-t">
+                            <Button type="button" variant="outline" size="sm" onClick={() => setPhotoModalHotel(null)} className="text-xs cursor-pointer">
+                                Done
+                            </Button>
+                        </DialogFooter>
                     </div>
                 )}
             </DialogContent>
         </Dialog>
     );
 }
-

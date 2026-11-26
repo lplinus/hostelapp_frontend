@@ -98,6 +98,8 @@ export interface VacationRentalBooking {
 export interface VacationRentalImage {
     id: number;
     image: string;
+    space?: string;
+    space_display?: string;
     caption?: string;
     is_primary: boolean;
     display_order: number;
@@ -116,6 +118,8 @@ export interface VacationRental {
     rental_type_display?: string;
     category: string;
     category_display?: string;
+    max_images?: number;
+    max_images_per_space?: number;
     city: number;
     city_name?: string;
     area?: number;
@@ -130,6 +134,10 @@ export interface VacationRental {
     bathrooms: number;
     price_per_night: string;
     weekend_price_per_night?: string;
+    dynamic_price_per_night?: string | null;
+    dynamic_weekend_price_per_night?: string | null;
+    effective_price_per_night?: string;
+    effective_weekend_price_per_night?: string | null;
     cleaning_fee: string;
     security_deposit: string;
     weekly_discount_percentage: number;

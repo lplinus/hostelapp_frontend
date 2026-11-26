@@ -1,9 +1,11 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Trash2 } from "lucide-react";
+import VacationRentalPhotoModal from "../vacation-rental-photo-modal";
+import { deleteVacationRentalImage } from "@/services/vacanatinalrentalservices/vacationrental.service";
 import { Button } from "@/components/ui/button";
 import {
     Dialog,
@@ -45,6 +47,44 @@ export default function VacationRoomsUnitsTab({
     const [isEditModalOpen, setIsEditModalOpen] = useState(false);
     const [roomToDelete, setRoomToDelete] = useState<VacationRoomListItem | null>(null);
     const [editingRoomData, setEditingRoomData] = useState<VacationRoomFormData | null>(null);
+    const [photoModalRentalId, setPhotoModalRentalId] = useState<string | null>(null);
+    const [isUploadingPhotos, setIsUploadingPhotos] = useState(false);
+    const photoInputRef = useRef<HTMLInputElement | null>(null);
+
+    const photoModalRental = useMemo(
+        () => vacationRentals.find((r) => r.id === photoModalRentalId) ?? null,
+        [vacationRentals, photoModalRentalId]
+    );
+
+    const handleUploadPhotosToExisting = async (e: React.ChangeEvent<HTMLInputElement>, space: string = "other") => {
+        if (!photoModalRental || !e.target.files?.length) return;
+        const files = Array.from(e.target.files);
+        setIsUploadingPhotos(true);
+        const imgFormData = new FormData();
+        imgFormData.append("rental", photoModalRental.id);
+        imgFormData.append("space", space);
+        files.forEach((file) => imgFormData.append("images", file));
+        try {
+            await uploadVacationRentalImages(imgFormData);
+            toast.success("Photos uploaded successfully!");
+            queryClient.invalidateQueries({ queryKey: ["myVacationRentalsList"] });
+        } catch (err: any) {
+            toast.error(err?.response?.data?.detail || "Failed to upload photos.");
+        } finally {
+            setIsUploadingPhotos(false);
+            e.target.value = "";
+        }
+    };
+
+    const handleDeletePhoto = async (photoId: number) => {
+        try {
+            await deleteVacationRentalImage(photoId);
+            toast.success("Photo removed.");
+            queryClient.invalidateQueries({ queryKey: ["myVacationRentalsList"] });
+        } catch {
+            toast.error("Failed to delete photo.");
+        }
+    };
 
     const propertyOptions: VacationPropertyOption[] = useMemo(() => {
         return vacationRentals.map((r) => ({
@@ -77,7 +117,7 @@ export default function VacationRoomsUnitsTab({
                 name: rental.title,
                 category: rental.category || "villa",
                 categoryDisplay: rental.category_display || rental.category,
-                bedType: rental.beds ? `${rental.beds} Beds` : "Multiple Beds",
+                bedType: rental.beds === 1 ? "king" : rental.beds === 2 ? "twin" : "double",
                 bedTypeDisplay: `${rental.bedrooms} Bedroom(s) • ${rental.beds} Bed(s)`,
                 maxAdults: rental.max_guests || 4,
                 maxChildren: 0,
@@ -131,6 +171,7 @@ export default function VacationRoomsUnitsTab({
             const payload: Partial<VacationRental> = {
                 title: form.name.trim(),
                 category: resolvedCategory,
+                beds: form.bed_type === "king" || form.bed_type === "queen" ? 1 : form.bed_type === "twin" || form.bed_type === "double" ? 2 : rental.beds,
                 price_per_night: form.base_price_per_night,
                 weekend_price_per_night: form.weekend_price_per_night || undefined,
                 max_guests: (parseInt(form.max_adults) || 2) + (parseInt(form.max_children) || 0),
@@ -313,6 +354,7 @@ export default function VacationRoomsUnitsTab({
                 onAddRoom={handleAddRoom}
                 onEditRoom={handleEditRoom}
                 onDeleteRoom={handleDeleteRoom}
+                onManagePhotos={(room) => setPhotoModalRentalId(room.propertyId)}
                 onToggleAvailability={handleToggleAvailability}
                 togglingRoomId={togglingRoomId}
                 onToggleBreakfast={handleToggleBreakfast}
@@ -365,6 +407,21 @@ export default function VacationRoomsUnitsTab({
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
+            <VacationRentalPhotoModal
+                photoModalRental={photoModalRental}
+                setPhotoModalRental={(val) => {
+                    if (typeof val === "function") {
+                        const next = val(photoModalRental);
+                        setPhotoModalRentalId(next ? next.id : null);
+                    } else {
+                        setPhotoModalRentalId(val ? val.id : null);
+                    }
+                }}
+                isUploadingPhotos={isUploadingPhotos}
+                photoInputRef={photoInputRef}
+                handleUploadPhotosToExisting={handleUploadPhotosToExisting}
+                handleDeletePhoto={handleDeletePhoto}
+            />
         </div>
     );
 }

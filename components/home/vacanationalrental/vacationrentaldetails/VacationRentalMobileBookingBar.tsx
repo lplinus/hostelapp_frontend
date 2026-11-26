@@ -173,7 +173,7 @@ export function VacationRentalMobileBookingBar({
                                 {/* Price Breakdown in Drawer */}
                                 <div className="p-3.5 bg-[#DBD5C8]/40 rounded-xl border border-[#D2CABC] space-y-2 text-xs">
                                     <div className="flex justify-between text-[#686259]">
-                                        <span>₹{parseFloat(rental.price_per_night || "0").toLocaleString("en-IN")} × {numberOfNights} night{numberOfNights > 1 ? "s" : ""}</span>
+                                        <span>₹{parseFloat(rental.dynamic_price_per_night || rental.price_per_night || "0").toLocaleString("en-IN")} × {numberOfNights} night{numberOfNights > 1 ? "s" : ""}</span>
                                         <span className="font-semibold text-[#1A1916]">₹{pricingCalculation.staySubtotal.toLocaleString("en-IN")}</span>
                                     </div>
                                     {pricingCalculation.discount > 0 && (

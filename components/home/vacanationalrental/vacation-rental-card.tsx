@@ -37,7 +37,7 @@ export default function VacationRentalCard({ rental }: VacationRentalCardProps) 
     const activeImage = images[currentImageIndex]?.image || rental.og_image || null;
 
     // Price formatting
-    const priceNum = parseFloat(rental.price_per_night || "0");
+    const priceNum = parseFloat(rental.dynamic_price_per_night || rental.price_per_night || "0");
     const formattedPrice = priceNum > 0 ? `₹${priceNum.toLocaleString("en-IN")}` : "Rates on Request";
 
     // Rating

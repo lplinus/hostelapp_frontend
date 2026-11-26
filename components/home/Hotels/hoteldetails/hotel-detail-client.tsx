@@ -31,7 +31,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Hotel, HotelRoomType, HotelBooking } from "@/types/hotel.types";
 import { isExternalImage } from "@/lib/utils";
 import { toast } from "sonner";
-import { createHotelBooking, checkHotelAvailability } from "@/services/hotelservices/hotel.service";
+import { createHotelBooking, checkHotelAvailability, getHotelBySlug } from "@/services/hotelservices/hotel.service";
 import { HotelBookingModal } from "./HotelBookingModal";
 import { HotelMobileBookingBar } from "./HotelMobileBookingBar";
 import { loadRazorpayScript } from "@/lib/razorpay";
@@ -61,12 +61,26 @@ interface HotelDetailClientProps {
     readonly hotel: Hotel;
 }
 
-export default function HotelDetailClient({ hotel }: HotelDetailClientProps) {
-    const [selectedRoom, setSelectedRoom] = useState<HotelRoomType | null>(
+export default function HotelDetailClient({ hotel: initialHotel }: HotelDetailClientProps) {
+    const { data: hotel = initialHotel, refetch: refetchHotel } = useQuery({
+        queryKey: ["publicHotelDetail", initialHotel.slug],
+        queryFn: () => getHotelBySlug(initialHotel.slug),
+        initialData: initialHotel,
+        refetchOnWindowFocus: true,
+        refetchOnMount: "always",
+        refetchInterval: 5000,
+        staleTime: 0,
+    });
+
+    const [selectedRoomState, setSelectedRoom] = useState<HotelRoomType | null>(
         hotel.room_types && hotel.room_types.length > 0
             ? hotel.room_types.find((r) => r.is_available && (r.rooms_available === undefined || r.rooms_available > 0)) || null
             : null
     );
+    const selectedRoom = useMemo(() => {
+        if (!selectedRoomState) return null;
+        return hotel.room_types?.find((r) => r.id === selectedRoomState.id) ?? selectedRoomState;
+    }, [hotel.room_types, selectedRoomState]);
     const [isSaved, setIsSaved] = useState(false);
     const [highlightBooking, setHighlightBooking] = useState(false);
 
@@ -139,8 +153,8 @@ export default function HotelDetailClient({ hotel }: HotelDetailClientProps) {
 
     // Price calculation
     const currentPriceNum = selectedRoom
-        ? parseFloat(selectedRoom.base_price_per_night || selectedRoom.price_per_night || "0")
-        : parseFloat(hotel.starting_price_per_night || "0");
+        ? parseFloat(selectedRoom.dynamic_price_per_night || selectedRoom.base_price_per_night || selectedRoom.price_per_night || "0")
+        : parseFloat(hotel.dynamic_starting_price_per_night || hotel.starting_price_per_night || "0");
     const subtotal = currentPriceNum * nights;
     const taxes = Math.round(subtotal * 0.12);
     const totalAmount = subtotal + taxes;
@@ -195,6 +209,7 @@ export default function HotelDetailClient({ hotel }: HotelDetailClientProps) {
             }
 
             toast.success(res.message || "Suite available! Proceeding to reservation...");
+            await refetchHotel();
             setConfirmedBooking(null);
             setIsBookingModalOpen(true);
         } catch (error: any) {
@@ -591,7 +606,7 @@ export default function HotelDetailClient({ hotel }: HotelDetailClientProps) {
                                                     !isRoomAvailable
                                                         ? "border-slate-200 bg-slate-50/70 opacity-60"
                                                         : isSelected
-                                                        ? "border-[#312E81] bg-indigo-50/40 ring-1 ring-[#312E81] shadow-xs"
+                                                        ? "border-[#312E81] bg-white ring-1 ring-[#312E81] shadow-xs"
                                                         : "border-slate-200 bg-white hover:border-slate-300"
                                                     }`}
                                             >
@@ -659,7 +674,7 @@ export default function HotelDetailClient({ hotel }: HotelDetailClientProps) {
                                                         <div className="text-left sm:text-right">
                                                             <div className="flex items-baseline sm:justify-end gap-1">
                                                                 <span className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
-                                                                    ₹{parseFloat(room.base_price_per_night || room.price_per_night || "0").toLocaleString("en-IN")}
+                                                                    ₹{parseFloat(room.dynamic_price_per_night || room.base_price_per_night || room.price_per_night || "0").toLocaleString("en-IN")}
                                                                 </span>
                                                                 <span className="text-[11px] text-slate-500 font-normal">/ night</span>
                                                             </div>
@@ -669,8 +684,8 @@ export default function HotelDetailClient({ hotel }: HotelDetailClientProps) {
                                                             <button
                                                                 onClick={() => handleSelectAndBookRoom(room)}
                                                                 className={`px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-sm text-xs font-semibold tracking-wide transition-all duration-200 active:scale-95 cursor-pointer ${isSelected
-                                                                    ? "bg-[#312E81] text-white shadow-xs ring-2 ring-[#312E81]/25"
-                                                                    : "border border-[#312E81] bg-white text-[#312E81] hover:bg-[#312E81] hover:text-white"
+                                                                    ? "bg-[#312E81] !text-white shadow-xs ring-2 ring-[#312E81]/25"
+                                                                    : "border border-[#312E81] bg-white text-[#312E81] hover:bg-[#312E81]/10 hover:text-[#312E81]"
                                                                     }`}
                                                             >
                                                                 {isSelected ? "Selected" : "Reserve"}
@@ -1025,46 +1040,104 @@ export default function HotelDetailClient({ hotel }: HotelDetailClientProps) {
                 isCheckingAvailability={isCheckingAvailability}
             />
 
-            {/* 8. FULL-SCREEN GALLERY LIGHTBOX - RECTANGULAR WITH LESS SOFT CORNERS & BIGGER SIZE */}
-            <Dialog open={isGalleryModalOpen} onOpenChange={setIsGalleryModalOpen}>
-                <DialogContent className="max-w-5xl w-[95vw] sm:w-[94vw] md:w-[92vw] lg:w-full max-h-[90vh] sm:max-h-[88vh] p-0 gap-0 overflow-hidden rounded-md sm:rounded-lg border border-slate-200 shadow-2xl flex flex-col bg-white no-scrollbar [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-                    {/* Fixed Modal Header */}
-                    <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-100 shrink-0 pr-12 sm:pr-14 bg-white/95 backdrop-blur-xs">
-                        <DialogTitle className="text-sm sm:text-base font-bold text-slate-950 flex items-center gap-2 sm:gap-2.5 min-w-0">
-                            <span className="truncate">{hotel.name} Photo Gallery</span>
-                            <span className="text-[10px] sm:text-[11px] font-bold text-[#312E81] bg-indigo-50 border border-indigo-200/80 px-2 sm:px-2.5 py-0.5 rounded shrink-0">
-                                {images.length} {images.length === 1 ? "Photo" : "Photos"}
-                            </span>
-                        </DialogTitle>
-                    </div>
+            {/* 8. FULL-PAGE SEPARATED PHOTO GALLERY WITH BACK BUTTON */}
+            {isGalleryModalOpen && (() => {
+                const generalImages = images.filter((img) => !img.room_type);
+                const roomSections = (hotel.room_types || [])
+                    .map((room) => ({
+                        id: `room-${room.id}`,
+                        title: room.name,
+                        items: images.filter((img) => img.room_type === room.id),
+                    }))
+                    .filter((sec) => sec.items.length > 0);
+                const sections = [
+                    ...(generalImages.length > 0
+                        ? [{ id: "general", title: "General & Exterior", items: generalImages }]
+                        : []),
+                    ...roomSections,
+                ];
 
-                    {/* Smooth Scrollable Gallery - Zero Visible Scrollbar */}
-                    <div className="overflow-y-auto scroll-smooth overscroll-contain touch-pan-y px-3.5 sm:px-6 py-3.5 sm:py-5 flex-1 no-scrollbar [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
-                            {images.map((img, i) => (
-                                <div
-                                    key={img.id || i}
-                                    className="group relative aspect-[16/10] rounded-md overflow-hidden bg-slate-100 border border-slate-200/80 shadow-[0_1px_3px_rgba(0,0,0,0.04)]"
-                                >
-                                    <Image
-                                        src={img.image}
-                                        alt={img.caption || `${hotel.name} Photo ${i + 1}`}
-                                        fill
-                                        sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 450px"
-                                        className="object-cover"
-                                        unoptimized={isExternalImage(img.image)}
-                                    />
-                                    {img.caption && (
-                                        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/30 to-transparent p-2.5 sm:p-3 text-white text-xs font-medium">
-                                            {img.caption}
-                                        </div>
-                                    )}
+                return (
+                    <div className="fixed inset-0 z-50 bg-white overflow-y-auto animate-in fade-in duration-200">
+                        {/* Sticky Full-Page Header with Back Button */}
+                        <div className="sticky top-0 z-10 bg-white/95 backdrop-blur-md border-b border-slate-200">
+                            <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3">
+                                <div className="flex items-center gap-3 min-w-0">
+                                    <button
+                                        type="button"
+                                        onClick={() => setIsGalleryModalOpen(false)}
+                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-xs sm:text-sm font-semibold text-slate-900 cursor-pointer shrink-0 transition-colors"
+                                    >
+                                        <ArrowLeft size={15} />
+                                        <span>Back</span>
+                                    </button>
+                                    <h2 className="text-sm sm:text-base font-bold text-slate-950 truncate">
+                                        {hotel.name}
+                                    </h2>
                                 </div>
+                                <span className="text-[11px] font-bold text-[#312E81] bg-indigo-50 border border-indigo-200/80 px-2.5 py-1 rounded-md shrink-0">
+                                    {images.length} {images.length === 1 ? "Photo" : "Photos"}
+                                </span>
+                            </div>
+
+                            {sections.length > 1 && (
+                                <div className="max-w-6xl mx-auto px-4 sm:px-6 pb-3 flex items-center gap-2 overflow-x-auto no-scrollbar">
+                                    {sections.map((sec) => (
+                                        <button
+                                            key={sec.id}
+                                            type="button"
+                                            onClick={() => {
+                                                document.getElementById(`hotel-gallery-${sec.id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+                                            }}
+                                            className="px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 hover:bg-[#312E81] hover:text-white text-slate-700 transition-colors shrink-0 cursor-pointer"
+                                        >
+                                            {sec.title} ({sec.items.length})
+                                        </button>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+
+                        {/* Separated Non-Empty Sections */}
+                        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-10">
+                            {sections.map((sec) => (
+                                <section key={sec.id} id={`hotel-gallery-${sec.id}`} className="space-y-4 scroll-mt-28">
+                                    <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                                        <h3 className="text-base sm:text-lg font-bold text-slate-950">
+                                            {sec.title}
+                                        </h3>
+                                        <span className="text-xs font-semibold text-slate-500">
+                                            {sec.items.length} {sec.items.length === 1 ? "photo" : "photos"}
+                                        </span>
+                                    </div>
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4">
+                                        {sec.items.map((img, i) => (
+                                            <div
+                                                key={img.id || i}
+                                                className="relative aspect-[16/10] rounded-lg overflow-hidden bg-slate-100 border border-slate-200/80 shadow-xs"
+                                            >
+                                                <Image
+                                                    src={img.image}
+                                                    alt={img.caption || `${sec.title} Photo ${i + 1}`}
+                                                    fill
+                                                    sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                                                    className="object-cover"
+                                                    unoptimized={isExternalImage(img.image)}
+                                                />
+                                                {img.caption && (
+                                                    <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/30 to-transparent p-2.5 text-white text-xs font-medium">
+                                                        {img.caption}
+                                                    </div>
+                                                )}
+                                            </div>
+                                        ))}
+                                    </div>
+                                </section>
                             ))}
                         </div>
                     </div>
-                </DialogContent>
-            </Dialog>
+                );
+            })()}
         </div>
     );
 }

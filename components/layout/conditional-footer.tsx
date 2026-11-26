@@ -37,6 +37,8 @@ export default function ConditionalFooter() {
         pathname.startsWith("/ratingreview/") ||
         pathname === "/adsense" ||
         pathname.startsWith("/adsense/") ||
+        pathname === "/financials" ||
+        pathname.startsWith("/financials/") ||
         pathname === "/Aiassitance" ||
         pathname.startsWith("/Aiassitance/") ||
         pathname === "/mydocuements" ||

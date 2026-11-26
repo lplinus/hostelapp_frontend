@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo, useEffect, useRef, useCallback } from "react";
+import { useQuery } from "@tanstack/react-query";
 import Image from "next/image";
 import { motion } from "framer-motion";
 import HotelGrid from "./hotel-grid";
@@ -32,7 +33,16 @@ const INITIAL_FILTERS: HotelFilterState = {
     selectedAmenities: [],
 };
 
-export default function HotelsLayout({ hotels, initialSearchId }: HotelsLayoutProps) {
+export default function HotelsLayout({ hotels: initialHotels, initialSearchId }: HotelsLayoutProps) {
+    const { data: hotels = initialHotels as Hotel[] } = useQuery({
+        queryKey: ["publicHotelsList"],
+        queryFn: () => getHotels({ search_id: initialSearchId }),
+        initialData: initialHotels as Hotel[],
+        refetchOnWindowFocus: true,
+        refetchOnMount: "always",
+        refetchInterval: 5000,
+        staleTime: 0,
+    });
     const searchIdRef = useRef<string>(initialSearchId || `s_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`);
     const [appliedFilters, setAppliedFilters] = useState<HotelFilterState>(INITIAL_FILTERS);
     const [stagedFilters, setStagedFilters] = useState<HotelFilterState>(INITIAL_FILTERS);

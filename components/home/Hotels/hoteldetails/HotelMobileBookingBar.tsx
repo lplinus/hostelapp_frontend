@@ -156,7 +156,7 @@ export function HotelMobileBookingBar({
                                                             </p>
                                                         </div>
                                                         <span className="text-xs font-extrabold text-[#1A1916]">
-                                                            ₹{parseFloat(room.base_price_per_night || room.price_per_night || "0").toLocaleString("en-IN")}/night
+                                                            ₹{parseFloat(room.dynamic_price_per_night || room.base_price_per_night || room.price_per_night || "0").toLocaleString("en-IN")}/night
                                                         </span>
                                                     </div>
                                                 );
@@ -170,13 +170,13 @@ export function HotelMobileBookingBar({
                                     <div className="flex justify-between text-[#686259]">
                                         <span>Stay ({numberOfNights} night{numberOfNights > 1 ? "s" : ""})</span>
                                         <span className="font-semibold text-[#1A1916]">
-                                            ₹{(parseFloat(selectedRoom?.base_price_per_night || selectedRoom?.price_per_night || hotel.starting_price_per_night || "0") * numberOfNights).toLocaleString("en-IN")}
+                                            ₹{(parseFloat(selectedRoom?.dynamic_price_per_night || selectedRoom?.base_price_per_night || selectedRoom?.price_per_night || hotel.dynamic_starting_price_per_night || hotel.starting_price_per_night || "0") * numberOfNights).toLocaleString("en-IN")}
                                         </span>
                                     </div>
                                     <div className="flex justify-between text-[#686259]">
                                         <span>Taxes &amp; Service Fee (12%)</span>
                                         <span className="font-semibold text-[#1A1916]">
-                                            ₹{Math.round(parseFloat(selectedRoom?.base_price_per_night || selectedRoom?.price_per_night || hotel.starting_price_per_night || "0") * numberOfNights * 0.12).toLocaleString("en-IN")}
+                                            ₹{Math.round(parseFloat(selectedRoom?.dynamic_price_per_night || selectedRoom?.base_price_per_night || selectedRoom?.price_per_night || hotel.dynamic_starting_price_per_night || hotel.starting_price_per_night || "0") * numberOfNights * 0.12).toLocaleString("en-IN")}
                                         </span>
                                     </div>
                                     <div className="pt-2 border-t border-[#D2CABC] flex justify-between items-baseline font-bold text-[#1A1916] text-sm">

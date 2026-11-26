@@ -29,7 +29,10 @@ import {
     RefreshCw,
     TrendingUp,
     Loader2,
+    LayoutGrid,
+    Table2,
 } from "lucide-react";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 
 export interface VacationRoomListItem {
@@ -77,6 +80,7 @@ interface VacationRoomListViewProps {
     onAddRoom: () => void;
     onEditRoom: (room: VacationRoomListItem) => void;
     onDeleteRoom: (room: VacationRoomListItem) => void;
+    onManagePhotos?: (room: VacationRoomListItem) => void;
     onToggleAvailability?: (room: VacationRoomListItem) => void;
     togglingRoomId?: string | number | null;
     onToggleBreakfast?: (room: VacationRoomListItem) => void;
@@ -94,6 +98,7 @@ export default function VacationRoomListView({
     onAddRoom,
     onEditRoom,
     onDeleteRoom,
+    onManagePhotos,
     onToggleAvailability,
     togglingRoomId,
     onToggleBreakfast,
@@ -106,6 +111,7 @@ export default function VacationRoomListView({
     const [selectedCategory, setSelectedCategory] = useState<string>("all");
     const [selectedBedType, setSelectedBedType] = useState<string>("all");
     const [availabilityFilter, setAvailabilityFilter] = useState<"all" | "available" | "unavailable">("all");
+    const [viewMode, setViewMode] = useState<"grid" | "table">("grid");
 
     // Filter rooms based on controls
     const filteredRooms = rooms.filter((r) => {
@@ -315,6 +321,37 @@ export default function VacationRoomListView({
                         </Button>
                     )}
 
+                    <div className="inline-flex items-center p-0.5 rounded-lg border border-border/80 bg-background shadow-2xs shrink-0">
+                        <button
+                            type="button"
+                            onClick={() => setViewMode("grid")}
+                            className={cn(
+                                "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer",
+                                viewMode === "grid"
+                                    ? "bg-[#312E81] text-white shadow-2xs"
+                                    : "text-muted-foreground hover:text-foreground"
+                            )}
+                            title="Grid View"
+                        >
+                            <LayoutGrid size={13} />
+                            <span className="hidden sm:inline">Grid</span>
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setViewMode("table")}
+                            className={cn(
+                                "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer",
+                                viewMode === "table"
+                                    ? "bg-[#312E81] text-white shadow-2xs"
+                                    : "text-muted-foreground hover:text-foreground"
+                            )}
+                            title="Table View"
+                        >
+                            <Table2 size={13} />
+                            <span className="hidden sm:inline">Table</span>
+                        </button>
+                    </div>
+
                     <Button
                         size="sm"
                         onClick={onAddRoom}
@@ -379,6 +416,134 @@ export default function VacationRoomListView({
                         </Button>
                     </div>
                 </Card>
+            ) : viewMode === "table" ? (
+                <div className="overflow-x-auto rounded-xl border border-border/80 bg-card shadow-2xs">
+                    <Table>
+                        <TableHeader className="bg-muted/40">
+                            <TableRow className="hover:bg-transparent border-border/70">
+                                <TableHead className="px-4 py-3 text-[11px] font-bold uppercase tracking-wider w-12">S.No</TableHead>
+                                <TableHead className="px-4 py-3 text-[11px] font-bold uppercase tracking-wider">Unit &amp; Property</TableHead>
+                                <TableHead className="px-4 py-3 text-[11px] font-bold uppercase tracking-wider">Type</TableHead>
+                                <TableHead className="px-4 py-3 text-[11px] font-bold uppercase tracking-wider">Specs</TableHead>
+                                <TableHead className="px-4 py-3 text-[11px] font-bold uppercase tracking-wider">Nightly Tariff</TableHead>
+                                <TableHead className="px-4 py-3 text-[11px] font-bold uppercase tracking-wider">Availability</TableHead>
+                                <TableHead className="px-4 py-3 text-[11px] font-bold uppercase tracking-wider">Breakfast</TableHead>
+                                <TableHead className="px-4 py-3 text-right text-[11px] font-bold uppercase tracking-wider">Actions</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody className="divide-y divide-border/60">
+                            {filteredRooms.map((room, idx) => (
+                                <TableRow key={room.id} className="hover:bg-muted/30 transition-colors">
+                                    <TableCell className="px-4 py-3.5 text-xs font-semibold text-muted-foreground tabular-nums">
+                                        {idx + 1}
+                                    </TableCell>
+                                    <TableCell className="px-4 py-3.5">
+                                        <div className="space-y-0.5 min-w-[170px]">
+                                            <span className="text-xs font-bold text-foreground block">{room.name}</span>
+                                            <div className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                                                <Palmtree size={11} className="text-[#312E81] dark:text-indigo-400 shrink-0" />
+                                                <span className="truncate max-w-[190px]">{room.propertyName}</span>
+                                            </div>
+                                        </div>
+                                    </TableCell>
+                                    <TableCell className="px-4 py-3.5 whitespace-nowrap">
+                                        {room.categoryDisplay ? (
+                                            <span className="text-[10px] px-2 py-0.5 font-semibold rounded-sm bg-indigo-50 text-[#312E81] dark:bg-indigo-950/50 dark:text-indigo-300 border border-indigo-100 dark:border-indigo-900/50 capitalize">
+                                                {room.categoryDisplay}
+                                            </span>
+                                        ) : (
+                                            <span className="text-xs text-muted-foreground">—</span>
+                                        )}
+                                    </TableCell>
+                                    <TableCell className="px-4 py-3.5 text-xs text-muted-foreground whitespace-nowrap">
+                                        <div className="flex flex-col gap-0.5">
+                                            <span className="font-medium text-foreground">{room.bedTypeDisplay || "Multiple Beds"}</span>
+                                            <span className="text-[11px]">Max {room.maxOccupancy || room.maxAdults} Guests</span>
+                                        </div>
+                                    </TableCell>
+                                    <TableCell className="px-4 py-3.5 whitespace-nowrap">
+                                        <div className="flex flex-col">
+                                            <span className="text-xs font-extrabold text-[#312E81] dark:text-indigo-400 tabular-nums">
+                                                ₹{room.basePricePerNight.toLocaleString("en-IN")}
+                                                <span className="text-[10px] font-normal text-muted-foreground"> / night</span>
+                                            </span>
+                                            <span className="text-[10px] text-muted-foreground">
+                                                {room.totalRooms} {room.totalRooms === 1 ? "unit" : "units"} • {room.roomsAvailable} avail
+                                            </span>
+                                        </div>
+                                    </TableCell>
+                                    <TableCell className="px-4 py-3.5 whitespace-nowrap">
+                                        <button
+                                            type="button"
+                                            disabled={togglingRoomId === room.id}
+                                            onClick={() => onToggleAvailability?.(room)}
+                                            className={cn(
+                                                "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-[11px] font-semibold cursor-pointer transition-colors",
+                                                room.isAvailable
+                                                    ? "bg-emerald-50/70 border-emerald-200/80 text-emerald-700 dark:bg-emerald-950/40 dark:border-emerald-800/60 dark:text-emerald-300"
+                                                    : "bg-slate-50/80 border-slate-200/80 text-slate-600 dark:bg-slate-800/60 dark:border-slate-700/80 dark:text-slate-300"
+                                            )}
+                                        >
+                                            {togglingRoomId === room.id ? (
+                                                <Loader2 size={11} className="animate-spin" />
+                                            ) : (
+                                                <span className={cn("w-1.5 h-1.5 rounded-full", room.isAvailable ? "bg-emerald-500" : "bg-slate-400")} />
+                                            )}
+                                            <span>{room.isAvailable ? "Available" : "Inactive"}</span>
+                                        </button>
+                                    </TableCell>
+                                    <TableCell className="px-4 py-3.5 whitespace-nowrap">
+                                        <button
+                                            type="button"
+                                            disabled={togglingBreakfastId === room.id}
+                                            onClick={() => onToggleBreakfast?.(room)}
+                                            className={cn(
+                                                "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-[11px] font-semibold cursor-pointer transition-colors",
+                                                room.includesBreakfast
+                                                    ? "bg-amber-50/70 border-amber-200/80 text-amber-700 dark:bg-amber-950/40 dark:border-amber-800/60 dark:text-amber-300"
+                                                    : "bg-slate-50/80 border-slate-200/80 text-slate-600 dark:bg-slate-800/60 dark:border-slate-700/80 dark:text-slate-300"
+                                            )}
+                                        >
+                                            <Coffee size={12} />
+                                            <span>{room.includesBreakfast ? "Breakfast" : "No Breakfast"}</span>
+                                        </button>
+                                    </TableCell>
+                                    <TableCell className="px-4 py-3.5 whitespace-nowrap text-right">
+                                        <div className="flex items-center justify-end gap-1.5">
+                                            {onManagePhotos && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => onManagePhotos(room)}
+                                                    className="inline-flex items-center gap-1 h-7.5 px-2.5 rounded-md bg-[#312E81] text-white hover:bg-[#1E1B4B] text-[11px] font-semibold cursor-pointer transition-colors"
+                                                    title="Manage Space Photos"
+                                                >
+                                                    <ImageIcon size={12} />
+                                                    <span>Photos</span>
+                                                </button>
+                                            )}
+                                            <button
+                                                type="button"
+                                                onClick={() => onEditRoom(room)}
+                                                className="inline-flex items-center justify-center w-7.5 h-7.5 rounded-md bg-indigo-50 text-[#312E81] border border-indigo-200/80 hover:!bg-black hover:!text-white hover:!border-black dark:bg-indigo-950/50 dark:text-indigo-300 dark:border-indigo-800/60 dark:hover:!bg-black dark:hover:!text-white cursor-pointer transition-colors group/btn"
+                                                title="Edit Unit Details"
+                                            >
+                                                <Pencil size={12} className="group-hover/btn:text-white" />
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => onDeleteRoom(room)}
+                                                className="inline-flex items-center justify-center w-7.5 h-7.5 rounded-md text-rose-600 dark:text-rose-400 bg-rose-50 border border-rose-200/80 hover:bg-rose-600 hover:text-white hover:border-rose-600 dark:bg-rose-950/40 dark:border-rose-900/60 dark:hover:bg-rose-600 dark:hover:text-white cursor-pointer transition-colors"
+                                                title="Delete Unit"
+                                            >
+                                                <Trash2 size={12} />
+                                            </button>
+                                        </div>
+                                    </TableCell>
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                    </Table>
+                </div>
             ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
                     {filteredRooms.map((room) => {
@@ -582,25 +747,36 @@ export default function VacationRoomListView({
                                             </div>
 
                                             <div className="flex items-center gap-1.5 pb-0.5">
-                                                <Button
-                                                    size="icon"
+                                                {onManagePhotos && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => onManagePhotos(room)}
+                                                        className="h-8 px-2.5 rounded-md bg-[#312E81] hover:bg-[#1E1B4B] text-white text-[11px] font-semibold cursor-pointer inline-flex items-center gap-1 transition-colors shadow-2xs"
+                                                        title="Manage Space Photos"
+                                                    >
+                                                        <ImageIcon size={12} />
+                                                        <span>Photos</span>
+                                                    </button>
+                                                )}
+                                                <button
+                                                    type="button"
                                                     onClick={() => onEditRoom(room)}
-                                                    className="w-8 h-8 rounded-md bg-indigo-50 hover:bg-[#312E81] text-[#312E81] hover:text-white dark:bg-indigo-950/50 dark:hover:bg-indigo-600 dark:text-indigo-300 dark:hover:text-white border border-indigo-200/80 dark:border-indigo-800/60 cursor-pointer flex items-center justify-center transition-all duration-200 shadow-2xs group/btn"
+                                                    className="w-8 h-8 rounded-md bg-indigo-50 hover:!bg-black text-[#312E81] hover:!text-white hover:!border-black dark:bg-indigo-950/50 dark:hover:!bg-black dark:text-indigo-300 dark:hover:!text-white border border-indigo-200/80 dark:border-indigo-800/60 cursor-pointer flex items-center justify-center transition-all duration-200 shadow-2xs group/btn"
                                                     title="Edit Unit Details"
                                                     aria-label={`Edit ${room.name}`}
                                                 >
-                                                    <Pencil size={13} className="transition-transform group-hover/btn:scale-110" />
-                                                </Button>
+                                                    <Pencil size={13} className="transition-transform group-hover/btn:scale-110 group-hover/btn:text-white" />
+                                                </button>
 
-                                                <Button
-                                                    size="icon"
+                                                <button
+                                                    type="button"
                                                     onClick={() => onDeleteRoom(room)}
-                                                    className="w-8 h-8 rounded-md text-rose-600 dark:text-rose-400 bg-rose-50 hover:bg-rose-600 hover:text-white dark:bg-rose-950/40 dark:hover:bg-rose-600 dark:hover:text-white border border-rose-200/80 dark:border-rose-900/60 cursor-pointer flex items-center justify-center transition-all duration-200 shadow-2xs group/btn"
+                                                    className="w-8 h-8 rounded-md text-rose-600 dark:text-rose-400 bg-rose-50 hover:!bg-rose-600 hover:!text-white hover:!border-rose-600 dark:bg-rose-950/40 dark:hover:!bg-rose-600 dark:hover:!text-white border border-rose-200/80 dark:border-rose-900/60 cursor-pointer flex items-center justify-center transition-all duration-200 shadow-2xs group/btn"
                                                     title="Delete Unit"
                                                     aria-label={`Delete ${room.name}`}
                                                 >
-                                                    <Trash2 size={13} className="transition-transform group-hover/btn:scale-110" />
-                                                </Button>
+                                                    <Trash2 size={13} className="transition-transform group-hover/btn:scale-110 group-hover/btn:text-white" />
+                                                </button>
                                             </div>
                                         </div>
                                     </div>

@@ -125,13 +125,33 @@ export const updateLiveMealPlan = async (
     return authApiClient.patch<LiveMealPlan>(`/api/liveoperations/meal-plans/${id}/`, data);
 };
 
-export const getLiveSeasonalMultipliers = async (): Promise<LiveSeasonalMultiplier[]> => {
-    const data = await authApiClient.get<any>("/api/liveoperations/seasonal-multipliers/");
+export const getLiveSeasonalMultipliers = async (params?: {
+    stream?: string;
+}): Promise<LiveSeasonalMultiplier[]> => {
+    const data = await authApiClient.get<any>("/api/liveoperations/seasonal-multipliers/", { params });
     return extractResults<LiveSeasonalMultiplier>(data);
 };
 
-export const getLiveMinStayRules = async (): Promise<LiveMinStayRule[]> => {
-    const data = await authApiClient.get<any>("/api/liveoperations/min-stay-rules/");
+export const createLiveSeasonalMultiplier = async (
+    data: Partial<LiveSeasonalMultiplier>
+): Promise<LiveSeasonalMultiplier> => {
+    return authApiClient.post<LiveSeasonalMultiplier>("/api/liveoperations/seasonal-multipliers/", data);
+};
+
+export const updateLiveSeasonalMultiplier = async (
+    id: number | string,
+    data: Partial<LiveSeasonalMultiplier>
+): Promise<LiveSeasonalMultiplier> => {
+    return authApiClient.patch<LiveSeasonalMultiplier>(
+        `/api/liveoperations/seasonal-multipliers/${id}/`,
+        data
+    );
+};
+
+export const getLiveMinStayRules = async (params?: {
+    stream?: string;
+}): Promise<LiveMinStayRule[]> => {
+    const data = await authApiClient.get<any>("/api/liveoperations/min-stay-rules/", { params });
     return extractResults<LiveMinStayRule>(data);
 };
 
@@ -145,8 +165,10 @@ export const saveLiveMinStayRule = async (
     return authApiClient.post<LiveMinStayRule>("/api/liveoperations/min-stay-rules/", data);
 };
 
-export const getLivePromoCoupons = async (): Promise<LivePromoCoupon[]> => {
-    const data = await authApiClient.get<any>("/api/liveoperations/promo-coupons/");
+export const getLivePromoCoupons = async (params?: {
+    stream?: string;
+}): Promise<LivePromoCoupon[]> => {
+    const data = await authApiClient.get<any>("/api/liveoperations/promo-coupons/", { params });
     return extractResults<LivePromoCoupon>(data);
 };
 
@@ -154,4 +176,14 @@ export const createLivePromoCoupon = async (
     data: Partial<LivePromoCoupon>
 ): Promise<LivePromoCoupon> => {
     return authApiClient.post<LivePromoCoupon>("/api/liveoperations/promo-coupons/", data);
+};
+
+export const updateDynamicPrice = async (payload: {
+    stream: "hotel" | "vacation_rental";
+    item_id?: number | string;
+    dynamic_price_per_night?: number | string | null;
+    dynamic_weekend_price_per_night?: number | string | null;
+    multiplier?: number;
+}): Promise<any> => {
+    return authApiClient.post<any>("/api/liveoperations/dynamic-prices/", payload);
 };
