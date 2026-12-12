@@ -1,6 +1,31 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
+function isJwtValid(token?: string): boolean {
+    if (!token) return false;
+    try {
+        const parts = token.split('.');
+        if (parts.length !== 3) return false;
+        const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+        const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=');
+        const payload = JSON.parse(atob(padded));
+        return typeof payload.exp === 'number' && Date.now() / 1000 < payload.exp;
+    } catch {
+        return false;
+    }
+}
+
+function redirectAndClearAuth(targetUrl: URL, hasStaleCookies: boolean): NextResponse {
+    const response = NextResponse.redirect(targetUrl);
+    if (hasStaleCookies) {
+        response.cookies.delete('access_token');
+        response.cookies.delete('refresh_token');
+        response.cookies.delete('auth_status');
+        response.cookies.delete('user_role');
+    }
+    return response;
+}
+
 export function middleware(request: NextRequest) {
     const { pathname } = request.nextUrl;
 
@@ -25,14 +50,15 @@ export function middleware(request: NextRequest) {
     const accessToken = request.cookies.get('access_token')?.value;
     const refreshToken = request.cookies.get('refresh_token')?.value;
 
-    // User is authenticated if ANY persistent token cookie is present.
-    // access_token expires every 10 min, but refresh_token lasts 30 days.
-    const isAuthenticated = !!accessToken || !!refreshToken;
+    // User is authenticated only if a non-expired token cookie is present.
+    // access_token lasts 7 days, refresh_token lasts 90 days (3 months).
+    const hasStaleCookies = !!accessToken || !!refreshToken;
+    const isAuthenticated = isJwtValid(accessToken) || isJwtValid(refreshToken);
 
     // Protect /admin routes
     if (request.nextUrl.pathname.startsWith('/admin')) {
         if (!isAuthenticated) {
-            return NextResponse.redirect(new URL('/owner/login', request.url));
+            return redirectAndClearAuth(new URL('/owner/login', request.url), hasStaleCookies);
         }
     }
 
@@ -43,7 +69,7 @@ export function middleware(request: NextRequest) {
         !request.nextUrl.pathname.startsWith('/owner/register')
     ) {
         if (!isAuthenticated) {
-            return NextResponse.redirect(new URL('/owner/login', request.url));
+            return redirectAndClearAuth(new URL('/owner/login', request.url), hasStaleCookies);
         }
     }
 
@@ -53,6 +79,7 @@ export function middleware(request: NextRequest) {
         request.nextUrl.pathname.startsWith('/profile') ||
         (request.nextUrl.pathname.startsWith('/hostel') && !request.nextUrl.pathname.startsWith('/hostels')) ||
         (request.nextUrl.pathname.startsWith('/hotel') && !request.nextUrl.pathname.startsWith('/hotels')) ||
+        request.nextUrl.pathname.startsWith('/vacationrental') ||
         request.nextUrl.pathname.startsWith('/rooms') ||
         request.nextUrl.pathname.startsWith('/bookings') ||
         request.nextUrl.pathname.startsWith('/ratingreview') ||
@@ -60,17 +87,26 @@ export function middleware(request: NextRequest) {
         request.nextUrl.pathname.startsWith('/help') ||
         request.nextUrl.pathname.startsWith('/usermarketplace') ||
         request.nextUrl.pathname.startsWith('/subscription') ||
-        request.nextUrl.pathname.startsWith('/notification')
+        request.nextUrl.pathname.startsWith('/notification') ||
+        request.nextUrl.pathname.startsWith('/financials') ||
+        request.nextUrl.pathname.startsWith('/operations') ||
+        request.nextUrl.pathname.startsWith('/mydocuements') ||
+        request.nextUrl.pathname.startsWith('/Aiassitance') ||
+        request.nextUrl.pathname.startsWith('/adsense') ||
+        request.nextUrl.pathname.startsWith('/hotelbooking') ||
+        request.nextUrl.pathname.startsWith('/vacationbooking') ||
+        request.nextUrl.pathname.startsWith('/vacanrentalbooking') ||
+        request.nextUrl.pathname.startsWith('/home/guestprofile')
     ) {
         if (!isAuthenticated) {
-            return NextResponse.redirect(new URL('/login', request.url));
+            return redirectAndClearAuth(new URL('/login', request.url), hasStaleCookies);
         }
     }
 
     // Protect /vendordashboard routes
     if (request.nextUrl.pathname.startsWith('/vendordashboard')) {
         if (!isAuthenticated) {
-            return NextResponse.redirect(new URL('/login', request.url));
+            return redirectAndClearAuth(new URL('/login', request.url), hasStaleCookies);
         }
     }
 
@@ -101,5 +137,37 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-    matcher: ['/', '/home', '/admin/:path*', '/owner/:path*', '/dashboard/:path*', '/profile/:path*', '/hostel/:path*', '/hotel/:path*', '/hotel', '/rooms/:path*', '/bookings/:path*', '/ratingreview/:path*', '/settings/:path*', '/help:path*', '/usermarketplace/:path*', '/subscription/:path*', '/notification/:path*', '/vendordashboard/:path*', '/login', '/register', '/help&support'],
+    matcher: [
+        '/',
+        '/home',
+        '/admin/:path*',
+        '/owner/:path*',
+        '/dashboard/:path*',
+        '/profile/:path*',
+        '/hostel/:path*',
+        '/hotel/:path*',
+        '/hotel',
+        '/vacationrental/:path*',
+        '/rooms/:path*',
+        '/bookings/:path*',
+        '/ratingreview/:path*',
+        '/settings/:path*',
+        '/help:path*',
+        '/usermarketplace/:path*',
+        '/subscription/:path*',
+        '/notification/:path*',
+        '/financials/:path*',
+        '/operations/:path*',
+        '/mydocuements/:path*',
+        '/Aiassitance/:path*',
+        '/adsense/:path*',
+        '/hotelbooking/:path*',
+        '/vacationbooking/:path*',
+        '/vacanrentalbooking/:path*',
+        '/home/guestprofile/:path*',
+        '/vendordashboard/:path*',
+        '/login',
+        '/register',
+        '/help&support',
+    ],
 };

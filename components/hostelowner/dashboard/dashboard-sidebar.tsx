@@ -42,6 +42,7 @@ import {
 
 import { useAuth } from '@/hooks/useAuth';
 import { useDashboardTheme } from '@/hooks/useDashboardTheme';
+import { useFirebasePushNotifications } from '@/hooks/useFirebasePushNotifications';
 import { Button } from '@/components/ui/button';
 import {
     Tooltip,
@@ -105,6 +106,7 @@ let sidebarScrollTopCache: number | null = null;
 
 function DashboardSidebarContent() {
     const { user, logout, isLoggingOut } = useAuth();
+    useFirebasePushNotifications(Boolean(user && user.role !== 'vendor'));
     const { theme, setTheme, resolvedTheme } = useDashboardTheme('owner-theme-preference');
     const [isOpenMobile, setIsOpenMobile] = useState(false);
     const [isCollapsed, setIsCollapsed] = useState(false);
@@ -430,7 +432,7 @@ function DashboardSidebarContent() {
 
                         <SidebarLink
                             href="/Aiassitance"
-                            icon={Bot}
+                            icon={Sparkles}
                             label="AI Assistant"
                             pathname={pathname}
                             searchParams={searchParams}

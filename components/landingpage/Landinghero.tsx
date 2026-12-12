@@ -12,7 +12,7 @@ interface LandingHeroProps {
 
 export default function LandingHero({ data }: LandingHeroProps) {
   return (
-    <section className="relative w-full pt-6 sm:pt-8 pb-6 sm:pb-8 font-inter bg-[#F8FAFC]" suppressHydrationWarning>
+    <section className="relative w-full pt-6 sm:pt-8 pb-6 sm:pb-8 font-inter bg-background" suppressHydrationWarning>
       {/* Main Rounded Container - Refined Dark Navy Theme with hero1 image */}
       <div className="mx-4 sm:mx-6 lg:mx-8 rounded-3xl lg:rounded-[2.5rem] overflow-hidden shadow-2xl bg-[#0F172A] border border-slate-800/80 relative">
         {/* HIGH CLARITY NATURE HERO IMAGE BACKGROUND & OPTIMIZED SCRIM */}
@@ -65,7 +65,7 @@ export default function LandingHero({ data }: LandingHeroProps) {
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4 w-full max-w-lg mx-auto">
             <Link
               href="/hotels"
-              className="inline-flex justify-center items-center gap-2.5 bg-white text-[#0F172A] hover:bg-slate-100 font-semibold px-8 py-3.5 rounded-xl transition-all shadow-sm active:scale-95 text-base w-full sm:w-auto"
+              className="inline-flex justify-center items-center gap-2.5 bg-background text-foreground hover:bg-card font-semibold px-8 py-3.5 rounded-xl transition-all shadow-sm active:scale-95 text-base w-full sm:w-auto"
             >
               Explore Hotels
               <ArrowRight className="w-4 h-4" />

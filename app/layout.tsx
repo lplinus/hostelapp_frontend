@@ -78,6 +78,18 @@ export const metadata: Metadata = {
   },
 };
 
+function isServerJwtValid(token?: string): boolean {
+  if (!token) return false;
+  try {
+    const parts = token.split(".");
+    if (parts.length !== 3) return false;
+    const payload = JSON.parse(Buffer.from(parts[1], "base64url").toString("utf8"));
+    return typeof payload.exp === "number" && Date.now() / 1000 < payload.exp;
+  } catch {
+    return false;
+  }
+}
+
 export default async function RootLayout({
   children,
 }: Readonly<{
@@ -85,9 +97,9 @@ export default async function RootLayout({
 }>) {
   // Server-side auth check: read the HttpOnly cookies set by Django
   const cookieStore = await cookies();
-  const hasRefreshToken = !!cookieStore.get("refresh_token")?.value;
-  const hasAccessToken = !!cookieStore.get("access_token")?.value;
-  const isAuthenticated = hasRefreshToken || hasAccessToken;
+  const refreshToken = cookieStore.get("refresh_token")?.value;
+  const accessToken = cookieStore.get("access_token")?.value;
+  const isAuthenticated = isServerJwtValid(refreshToken) || isServerJwtValid(accessToken);
 
   return (
     <html lang="en" suppressHydrationWarning>

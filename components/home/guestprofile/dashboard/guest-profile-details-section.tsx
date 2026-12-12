@@ -5,7 +5,7 @@ import { User, MapPin, Shield, Calendar, Phone, Mail, FileText, CheckCircle2, Ey
 import { Badge } from "@/components/ui/badge";
 import { maskEmail, maskPhone } from "../mask-utils";
 import GuestProfileForm from "./guest-profile-form";
-import type { GuestProfile, GuestTripSummary } from "../guest-profile-types";
+import { getGuestOccupationLabel, type GuestProfile, type GuestTripSummary } from "../guest-profile-types";
 
 interface GuestProfileDetailsSectionProps {
     profile: GuestProfile;
@@ -108,6 +108,15 @@ export default function GuestProfileDetailsSection({
                             </span>
                             <p className="text-sm font-semibold text-foreground capitalize">
                                 {[profile.gender?.replace(/_/g, " "), profile.country || "India"].filter(Boolean).join(", ")}
+                            </p>
+                        </div>
+
+                        <div className="p-3.5 rounded-lg bg-muted/30 border border-border/50 space-y-1">
+                            <span className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider">
+                                Occupation / Role
+                            </span>
+                            <p className="text-sm font-semibold text-foreground">
+                                {getGuestOccupationLabel(profile.occupation) || "Not specified"}
                             </p>
                         </div>
 

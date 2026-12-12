@@ -61,24 +61,24 @@ export default function LandingStats({ stats }: LandingStatsProps) {
               return (
                 <div
                   key={idx}
-                  className="flex items-center gap-3.5 p-4 sm:p-5 bg-white rounded-2xl border border-slate-200/80 hover:border-black hover:shadow-md transition-all duration-200 cursor-pointer"
+                  className="flex items-center gap-3.5 p-4 sm:p-5 bg-card rounded-2xl border border-border hover:border-primary hover:shadow-md transition-all duration-200 cursor-pointer"
                 >
-                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${isStarStat ? "bg-slate-100" : "bg-slate-100"}`}>
+                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${isStarStat ? "bg-muted" : "bg-muted"}`}>
                     {isStarStat ? (
-                      <CustomStarIcon className="w-5 h-5 shrink-0" fill="#070707" />
+                      <CustomStarIcon className="w-5 h-5 shrink-0" fill="#1A1916" />
                     ) : (
-                      <Icon className="w-5 h-5 text-slate-700" />
+                      <Icon className="w-5 h-5 text-foreground" />
                     )}
                   </div>
 
                   <div className="min-w-0">
-                    <div className="text-xl sm:text-2xl font-bold tracking-tight text-[#0F172A] leading-tight flex items-center gap-1">
+                    <div className="text-xl sm:text-2xl font-bold tracking-tight text-foreground leading-tight flex items-center gap-1">
                       <span>{s.number.replace("★", "")}</span>
                       {isStarStat && (
-                        <CustomStarIcon className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" fill="#070707" />
+                        <CustomStarIcon className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" fill="#1A1916" />
                       )}
                     </div>
-                    <div className="text-xs text-slate-500 font-medium truncate mt-0.5">
+                    <div className="text-xs text-muted-foreground font-medium truncate mt-0.5">
                       {s.label}
                     </div>
                   </div>

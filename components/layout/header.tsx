@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Heart, Menu, User, ChevronDown, HelpCircle, Building2, Zap, Wrench, Home, Hotel, Palmtree, X } from "lucide-react";
+import { Heart, Menu, User, ChevronDown, HelpCircle, Building2, Zap, Wrench, Home, Hotel, Palmtree, X, MapPin } from "lucide-react";
 import clsx from "clsx";
 import { useState, useEffect, useRef } from "react";
 import {
@@ -21,6 +21,8 @@ import {
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/hooks/useAuth";
+import { useVisitorLocation } from "@/hooks/useVisitorLocation";
+import { toast } from "sonner";
 import Image from "next/image";
 
 // ✅ PREMIUM FONT
@@ -56,6 +58,7 @@ export default function Header() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isMounted, setIsMounted] = useState(false);
   const { isAuthenticated, isLoggingOut, user, logout } = useAuth();
+  const { displayLabel, status: locationStatus, isLocating, requestLocation } = useVisitorLocation();
   const [isLoginOpen, setIsLoginOpen] = useState(false);
   const [isHelpOpen, setIsHelpOpen] = useState(false);
   const loginTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -250,6 +253,44 @@ export default function Header() {
 
         {/* RIGHT - Vrbo Refined Aesthetic (Strictly one line, whitespace-nowrap, never wrapping/cut) */}
         <div className="flex items-center justify-end gap-1.5 sm:gap-2.5 shrink-0 whitespace-nowrap z-10 ml-auto">
+
+          {/* LIVE VISITOR LOCATION ICON */}
+          {isMounted && (
+            <button
+              type="button"
+              onClick={async () => {
+                if (locationStatus === "denied") {
+                  toast.info("Location is blocked in your browser. Please allow location in site settings and click again.");
+                }
+                const res = await requestLocation();
+                if (!res && locationStatus !== "denied") {
+                  toast.info("Please allow location access to see stays near you.");
+                }
+              }}
+              aria-label={displayLabel ? `Current location: ${displayLabel}` : "Allow location"}
+              title={
+                isLocating
+                  ? "Locating..."
+                  : displayLabel
+                  ? `Location: ${displayLabel}`
+                  : locationStatus === "denied"
+                  ? "Location blocked — click for instructions"
+                  : "Allow location to find hotels near you"
+              }
+              className={clsx(
+                "hidden sm:inline-flex items-center justify-center w-8 h-8 rounded-full transition-colors duration-300 shrink-0 cursor-pointer border",
+                isTransparent
+                  ? "bg-white/15 hover:bg-white/25 text-white border-white/25 drop-shadow-sm"
+                  : locationStatus === "denied"
+                  ? "bg-amber-50 hover:bg-amber-100 text-amber-700 border-amber-200"
+                  : displayLabel
+                  ? "bg-indigo-50 hover:bg-indigo-100 text-[#312E81] border-indigo-200"
+                  : "bg-slate-100 hover:bg-slate-200/80 text-slate-700 border-slate-200"
+              )}
+            >
+              <MapPin className={clsx("w-4 h-4 shrink-0", isLocating && "animate-pulse")} strokeWidth={1.75} />
+            </button>
+          )}
 
           {/* TRIP BOARDS */}
           <Link

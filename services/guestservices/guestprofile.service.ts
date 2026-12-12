@@ -1,5 +1,5 @@
 import { authApiClient } from "@/lib/api/auth-client";
-import type { GuestTripSummary } from "@/components/home/guestprofile/guest-profile-types";
+import type { GuestOccupation, GuestTripSummary } from "@/components/home/guestprofile/guest-profile-types";
 
 // ─── Raw API response types (snake_case from Django) ───────────────────────
 
@@ -37,6 +37,7 @@ export interface GuestProfileAPIResponse {
     date_of_birth: string | null;
     gender: "male" | "female" | "other" | "prefer_not_to_say";
     nationality: string;
+    occupation?: GuestOccupation | null;
     address_line: string | null;
     city: string | null;
     state: string | null;

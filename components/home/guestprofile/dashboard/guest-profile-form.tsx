@@ -12,7 +12,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select";
-import type { GuestProfile } from "../guest-profile-types";
+import { GUEST_OCCUPATION_OPTIONS, type GuestOccupation, type GuestProfile } from "../guest-profile-types";
 
 interface GuestProfileFormProps {
     formData: GuestProfile;
@@ -71,6 +71,26 @@ export default function GuestProfileForm({
                             className="h-8.5 text-xs"
                             required
                         />
+                    </div>
+                    <div className="space-y-1">
+                        <Label className="text-xs font-semibold">Occupation / Role</Label>
+                        <Select
+                            value={formData.occupation || ""}
+                            onValueChange={(val: string) =>
+                                setFormData({ ...formData, occupation: val as GuestOccupation })
+                            }
+                        >
+                            <SelectTrigger className="h-8.5 text-xs">
+                                <SelectValue placeholder="Select occupation or role" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {GUEST_OCCUPATION_OPTIONS.map((opt) => (
+                                    <SelectItem key={opt.value} value={opt.value}>
+                                        {opt.label}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
                     </div>
                 </div>
             </div>

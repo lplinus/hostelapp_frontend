@@ -5,7 +5,7 @@ import { ShieldCheck, Mail, Phone, MapPin, Camera, Menu, Eye, EyeOff } from "luc
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { maskEmail, maskPhone } from "../mask-utils";
-import type { GuestProfile } from "../guest-profile-types";
+import { getGuestOccupationLabel, type GuestProfile } from "../guest-profile-types";
 
 interface GuestProfileHeaderProps {
     profile: GuestProfile;
@@ -86,6 +86,11 @@ export default function GuestProfileHeader({
                             ) : (
                                 <Badge variant="outline" className="text-muted-foreground text-[10px] sm:text-[11px]">
                                     Unverified
+                                </Badge>
+                            )}
+                            {profile.occupation && (
+                                <Badge variant="secondary" className="text-[10px] sm:text-[11px] font-semibold">
+                                    {getGuestOccupationLabel(profile.occupation)}
                                 </Badge>
                             )}
                         </div>

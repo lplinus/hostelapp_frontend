@@ -80,7 +80,7 @@ export default function AiAssistantChat() {
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white p-5 rounded-md border border-border shadow-xs">
                 <div className="flex items-center gap-3">
                     <div className="w-10 h-10 rounded-md bg-gradient-to-br from-indigo-500 to-purple-600 text-white flex items-center justify-center shadow-xs">
-                        <Bot size={22} />
+                        <Sparkles size={22} />
                     </div>
                     <div>
                         <h2 className="text-xl font-bold text-foreground">AI Property Copilot</h2>
@@ -119,7 +119,7 @@ export default function AiAssistantChat() {
                             >
                                 {m.sender === "ai" && (
                                     <div className="w-8 h-8 rounded-md bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0">
-                                        <Bot size={16} />
+                                        <Sparkles size={16} />
                                     </div>
                                 )}
                                 <div

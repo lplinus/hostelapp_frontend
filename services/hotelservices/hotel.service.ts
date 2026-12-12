@@ -38,6 +38,17 @@ export const getHotels = async (
     );
 };
 
+export const getHotelsByCategory = async (
+    category: string,
+    params?: Record<string, string | number | boolean | undefined>
+): Promise<Hotel[]> => {
+    return collectAllPages<Hotel>((page, pageSize) =>
+        apiClient.get<any>(`/api/hotels/category/${encodeURIComponent(category)}/`, {
+            params: { page_size: pageSize, ...params, page },
+        })
+    );
+};
+
 export const getHotelsPaginated = async (
     params?: Record<string, string | number | boolean | undefined>
 ): Promise<PaginatedResult<Hotel>> => {

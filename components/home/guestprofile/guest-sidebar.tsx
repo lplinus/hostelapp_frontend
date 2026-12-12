@@ -28,6 +28,7 @@ import {
 
 import { useAuth } from '@/hooks/useAuth';
 import { useDashboardTheme } from '@/hooks/useDashboardTheme';
+import { useFirebasePushNotifications } from '@/hooks/useFirebasePushNotifications';
 import {
     Tooltip,
     TooltipContent,
@@ -46,6 +47,7 @@ interface NavItem {
 
 export default function GuestSidebar() {
     const { user, logout, isLoggingOut } = useAuth();
+    useFirebasePushNotifications(Boolean(user));
     const { theme, setTheme, resolvedTheme } = useDashboardTheme('guest-theme-preference');
     const [isOpenMobile, setIsOpenMobile] = useState(false);
     const [isCollapsed, setIsCollapsed] = useState(false);

@@ -8,6 +8,8 @@ import VacationRentalFiltersSidebar, { VacationRentalFilterState } from "./vacat
 import VacationRentalAdBanner from "./vacanational_addbanner/vacation-rental-ad-banner";
 import type { VacationRental } from "@/types/vacationrental.types";
 import { getVacationRentals } from "@/services/vacanatinalrentalservices/vacationrental.service";
+import { getVisitorSessionId, logVisitorActivity } from "@/services/leads.service";
+import { useVisitorLocation } from "@/hooks/useVisitorLocation";
 import {
     Search,
     X,
@@ -70,6 +72,7 @@ export default function VacationRentalsLayout({ rentals: initialRentals, initial
     const [backendRentals, setBackendRentals] = useState<VacationRental[] | null>(null);
     const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
     const [activeTab, setActiveTab] = useState<string>("all");
+    const { location: visitorLocation } = useVisitorLocation();
     const [isFiltering, setIsFiltering] = useState(false);
     const isInitialMount = useRef(true);
 
@@ -111,11 +114,39 @@ export default function VacationRentalsLayout({ rentals: initialRentals, initial
                 if (appliedFilters.selectedAmenities.length > 0) {
                     params.amenities = appliedFilters.selectedAmenities.join(",");
                 }
+                const sessionId = getVisitorSessionId();
+                if (sessionId) {
+                    params.session_id = sessionId;
+                }
+                if (visitorLocation) {
+                    params.lat = visitorLocation.lat;
+                    params.lng = visitorLocation.lng;
+                }
 
                 const res = await getVacationRentals(params);
                 if (Array.isArray(res)) {
                     setBackendRentals(res);
                 }
+
+                logVisitorActivity({
+                    event_type: appliedFilters.searchQuery.trim() ? "search" : "category_switch",
+                    property_type: "vacation_rental",
+                    category: activeTab,
+                    search_id: searchIdRef.current,
+                    search_query: appliedFilters.searchQuery.trim(),
+                    filters_json: {
+                        categories: appliedFilters.categories,
+                        max_price: appliedFilters.maxPrice,
+                        min_bedrooms: appliedFilters.minBedrooms,
+                        instant_book: appliedFilters.instantBookOnly,
+                        allows_pets: appliedFilters.petsAllowedOnly,
+                        is_superhost: appliedFilters.superhostOnly,
+                        amenities: appliedFilters.selectedAmenities,
+                    },
+                    results_count: Array.isArray(res) ? res.length : undefined,
+                    latitude: visitorLocation?.lat,
+                    longitude: visitorLocation?.lng,
+                });
             } catch (err) {
                 console.error("Backend filtering request failed, using client fallback:", err);
             } finally {
@@ -124,7 +155,7 @@ export default function VacationRentalsLayout({ rentals: initialRentals, initial
         }, 300);
 
         return () => clearTimeout(timer);
-    }, [appliedFilters, activeTab]);
+    }, [appliedFilters, activeTab, visitorLocation]);
 
     // Properties directly served by backend API (with backend banner mutual exclusion)
     const finalRentals = backendRentals ?? rentals;
@@ -183,27 +214,30 @@ export default function VacationRentalsLayout({ rentals: initialRentals, initial
                         alt="Vacation Rentals Hero"
                         fill
                         priority
-                        className="object-cover object-center opacity-30 mix-blend-luminosity scale-105"
+                        quality={85}
+                        sizes="100vw"
+                        className="object-cover object-center scale-[1.01] transform transition-transform duration-1000 filter contrast-[1.04] saturate-[1.05]"
                     />
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#0F172A] via-[#0F172A]/85 to-transparent" />
+                    <div className="absolute inset-0 bg-gradient-to-b from-[#0B1120]/65 via-[#0B1120]/30 to-[#0B1120]/80" />
+                    <div className="absolute inset-0 bg-radial-[at_center] from-transparent via-transparent to-[#0B1120]/35 pointer-events-none" />
                 </div>
 
-                <div className="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 py-2 md:py-3 text-center space-y-3.5 sm:space-y-4">
+                <div className="relative z-10 w-full max-w-5xl mx-auto px-4 sm:px-6 py-2 md:py-3 text-center space-y-3.5 sm:space-y-4">
                     <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-rose-500/10 border border-rose-500/20 text-rose-300 text-xs font-semibold backdrop-blur-md">
                         <Palmtree size={14} className="text-rose-400" />
                         <span>Curated Airbnb &amp; Boutique Escapes</span>
                     </div>
 
-                    <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold text-white tracking-tight">
+                    <h1 className="font-sans text-3xl sm:text-4xl md:text-5xl lg:text-[3.25rem] font-medium text-white leading-[1.15] tracking-tight drop-shadow-[0_2px_14px_rgba(0,0,0,0.85)]">
                         Private Villas, Cottages &amp; Beach Escapes
                     </h1>
 
-                    <p className="max-w-2xl mx-auto text-sm sm:text-base text-slate-300 font-normal leading-relaxed">
+                    <p className="font-sans max-w-xl mx-auto text-sm sm:text-base md:text-lg text-slate-100 font-normal leading-relaxed drop-shadow-[0_1px_8px_rgba(0,0,0,0.8)]">
                         Discover luxury waterfront estates, misty mountain cabins, and heritage havelis across India with verified hosts and instant booking.
                     </p>
 
                     {/* Integrated Quick Search Bar - Crisp rectangular modern design */}
-                    <div className="max-w-2xl mx-auto pt-3">
+                    <div className="w-full max-w-4xl mx-auto pt-3">
                         <div className="relative bg-white rounded-md shadow-xl p-1.5 flex items-center gap-2 border border-slate-300 focus-within:border-black focus-within:ring-1 focus-within:ring-black transition-all">
                             <div className="pl-3 text-slate-400 flex items-center">
                                 <Search size={18} />

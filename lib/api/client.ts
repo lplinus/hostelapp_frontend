@@ -59,13 +59,17 @@ export class APIClient {
         // silently convert POST → GET on a 301/302/307 (losing the body).
         // For GET, 'follow' is safe and avoids extra round-trips.
         const isMutation = method !== 'GET';
+        const hasRevalidate =
+            (customOptions as { next?: { revalidate?: number | false } }).next?.revalidate !== undefined;
 
         const config: RequestInit = {
             method,
             headers: { ...defaultHeaders, ...incomingHeaders },
             credentials: 'include' as RequestCredentials,
             redirect: isMutation ? 'manual' : 'follow',
-            ...(method === 'GET' ? { cache: 'no-store' as RequestCache } : {}),
+            ...(method === 'GET' && !hasRevalidate && customOptions.cache === undefined
+                ? { cache: 'no-store' as RequestCache }
+                : {}),
             ...customOptions,
         };
 

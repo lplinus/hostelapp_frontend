@@ -3,7 +3,8 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import DashboardSidebar from "@/components/hostelowner/dashboard/dashboard-sidebar";
 import DashboardHeader from "@/components/hostelowner/dashboard/dashboard-header";
-import FinancialsOverview from "@/components/hostelowner/financials/financials-overview";
+import HotelFinancialsOverview from "@/components/hostelowner/financials/hotelfinancials/hotel-financials-overview";
+import VacationFinancialsOverview from "@/components/hostelowner/financials/vacarentalsfinanicals/vacation-financials-overview";
 import type { FinancialStreamParam } from "@/services/financialsservices/financials.service";
 
 const STREAM_MAP: Record<string, FinancialStreamParam> = {
@@ -48,7 +49,11 @@ export default async function FinancialsStreamPage({ params }: Props) {
                 <DashboardHeader />
                 <div className="flex-1 max-w-[1400px] w-full mx-auto">
                     <Suspense fallback={null}>
-                        <FinancialsOverview stream={resolved} />
+                        {resolved === "hotel" ? (
+                            <HotelFinancialsOverview />
+                        ) : (
+                            <VacationFinancialsOverview />
+                        )}
                     </Suspense>
                 </div>
             </main>

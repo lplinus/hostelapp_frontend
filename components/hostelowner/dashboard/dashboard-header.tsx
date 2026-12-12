@@ -130,7 +130,8 @@ export default function DashboardHeader() {
                     )
                 )}
 
-                <NotificationBell />
+                {/* Notifications disabled for Vendor dashboard; enabled only on Guest & Owner dashboards */}
+                {/* <NotificationBell /> */}
 
                 <div className="h-4 w-px bg-[#D2CABC] hidden sm:block" />
 

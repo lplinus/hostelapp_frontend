@@ -115,18 +115,26 @@ export default function NotificationBell({
     };
   }, []);
 
-  // Ensure polling only runs if the user is authenticated
+  // Fetch once on mount + instant FCM refresh (no 30s polling, and skip vendor role)
   useEffect(() => {
-    if (!user) return;
+    if (!user || isVendor) return;
     fetchCount();
+    const handleFcmRefresh = () => {
+      fetchCount(false);
+    };
+    window.addEventListener("fcm-notification-received", handleFcmRefresh);
+    /* Polling disabled in favor of Firebase Push Notifications:
     const intervalId = setInterval(() => {
       fetchCount(true);
-    }, 30000); // Check every 30s
-    return () => clearInterval(intervalId);
-  }, [user]);
+    }, 30000);
+    */
+    return () => {
+      window.removeEventListener("fcm-notification-received", handleFcmRefresh);
+    };
+  }, [user, isVendor]);
 
   const fetchCount = async (isPolling = false) => {
-    if (!user) return;
+    if (!user || isVendor) return;
     try {
       const data = isVendor ? await getVendorUnreadCount() : await getUnreadCount();
       if (data && typeof data.unread_count === "number") {
