@@ -21,6 +21,7 @@ import { CATEGORIES } from "./vacation-rental-types";
 export interface VacationRentalFormData {
     title: string; tagline: string; category: string; rental_type: string;
     city: string; area: string; address: string; postal_code: string;
+    latitude: string; longitude: string;
     max_guests: string; bedrooms: string; beds: string; bathrooms: string;
     price_per_night: string; weekend_price_per_night: string;
     cleaning_fee: string; security_deposit: string;
@@ -37,6 +38,7 @@ export interface VacationRentalFormData {
 const INITIAL_FORM: VacationRentalFormData = {
     title: "", tagline: "", category: "villa", rental_type: "entire_place",
     city: "", area: "", address: "", postal_code: "",
+    latitude: "", longitude: "",
     max_guests: "4", bedrooms: "2", beds: "2", bathrooms: "2.0",
     price_per_night: "", weekend_price_per_night: "",
     cleaning_fee: "0", security_deposit: "0",
@@ -58,6 +60,7 @@ export function useVacationRentalManagement() {
     useEffect(() => { setIsMounted(true); }, []);
 
     const [isCreating, setIsCreating] = useState(false);
+    const [isMapOpen, setIsMapOpen] = useState(false);
     const [editingRental, setEditingRental] = useState<VacationRental | null>(null);
     const [searchQuery, setSearchQuery] = useState("");
     const [selectedCityId, setSelectedCityId] = useState<string>("all");
@@ -134,6 +137,8 @@ export function useVacationRentalManagement() {
             category: rental.category || "villa", rental_type: rental.rental_type || "entire_place",
             city: rental.city ? rental.city.toString() : "", area: rental.area ? rental.area.toString() : "",
             address: rental.address || "", postal_code: rental.postal_code || "",
+            latitude: rental.latitude ? String(rental.latitude) : "",
+            longitude: rental.longitude ? String(rental.longitude) : "",
             max_guests: (rental.max_guests || 4).toString(), bedrooms: (rental.bedrooms || 2).toString(),
             beds: (rental.beds || 2).toString(), bathrooms: (rental.bathrooms || 2.0).toString(),
             price_per_night: rental.price_per_night || "", weekend_price_per_night: rental.weekend_price_per_night || "",
@@ -154,6 +159,76 @@ export function useVacationRentalManagement() {
         });
         setFormImageFiles([]); setFormImagePreviews([]); setIsCreating(true);
         window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+
+    const handleLocationChange = (newLat: number, newLng: number, newAddress: string) => {
+        setFormData((prev) => {
+            let nextCity = prev.city;
+            let nextArea = prev.area;
+            let nextPostal = prev.postal_code;
+
+            if (newAddress) {
+                const pinMatch = newAddress.match(/\b(\d{6})\b/);
+                if (pinMatch) {
+                    nextPostal = pinMatch[1];
+                }
+
+                const parts = newAddress
+                    .split(",")
+                    .map((p) => p.trim().toLowerCase())
+                    .filter(Boolean);
+
+                const matchedCity =
+                    cities.find((c) => parts.includes(c.name.trim().toLowerCase())) ||
+                    cities.find((c) => {
+                        const cname = c.name.trim().toLowerCase();
+                        return cname.length > 2 && parts.some((p) => p.includes(cname));
+                    });
+
+                if (matchedCity) {
+                    const matchedCityId = String(matchedCity.id);
+                    const matchedArea =
+                        areas.find(
+                            (a) =>
+                                a.city === matchedCity.id &&
+                                parts.includes(a.name.trim().toLowerCase())
+                        ) ||
+                        areas.find(
+                            (a) =>
+                                a.city === matchedCity.id &&
+                                parts.some((p) => p.includes(a.name.trim().toLowerCase()))
+                        );
+
+                    if (matchedCityId !== prev.city) {
+                        nextCity = matchedCityId;
+                        nextArea = matchedArea ? String(matchedArea.id) : "";
+                    } else if (matchedArea) {
+                        nextArea = String(matchedArea.id);
+                    }
+                } else {
+                    const currentCityObj = cities.find((c) => String(c.id) === String(prev.city));
+                    const currentCityName = currentCityObj?.name.trim().toLowerCase() || "";
+                    const addressMatchesCurrentCity =
+                        currentCityName.length > 0 && parts.some((p) => p.includes(currentCityName));
+                    if (!addressMatchesCurrentCity) {
+                        nextArea = "";
+                        toast.info(
+                            "Map city is not in your Cities list yet. Please select a City manually."
+                        );
+                    }
+                }
+            }
+
+            return {
+                ...prev,
+                latitude: newLat ? newLat.toFixed(6) : prev.latitude,
+                longitude: newLng ? newLng.toFixed(6) : prev.longitude,
+                address: newAddress ? newAddress : prev.address,
+                city: nextCity,
+                area: nextArea,
+                postal_code: nextPostal,
+            };
+        });
     };
 
     const handleFormImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -182,6 +257,8 @@ export function useVacationRentalManagement() {
             category: formData.category, rental_type: formData.rental_type,
             city: parseInt(formData.city), area: formData.area ? parseInt(formData.area) : null,
             address: formData.address.trim(), postal_code: formData.postal_code.trim(),
+            latitude: formData.latitude ? parseFloat(formData.latitude) : null,
+            longitude: formData.longitude ? parseFloat(formData.longitude) : null,
             max_guests: parseInt(formData.max_guests) || 4, bedrooms: parseInt(formData.bedrooms) || 1,
             beds: parseInt(formData.beds) || 1, bathrooms: parseFloat(formData.bathrooms) || 1.0,
             price_per_night: parseFloat(formData.price_per_night),
@@ -246,7 +323,7 @@ export function useVacationRentalManagement() {
         photoModalRental, setPhotoModalRental, isUploadingPhotos, photoInputRef,
         formData, setFormData, formImageFiles, formImagePreviews,
         rentalMutation, deleteMutation,
-        resetForm, handleEditRental, handleFormImageSelect, removeFormImage,
+        resetForm, handleEditRental, handleLocationChange, isMapOpen, setIsMapOpen, handleFormImageSelect, removeFormImage,
         handleSubmit, handleUploadPhotosToExisting, handleDeletePhoto,
         filteredRentals, totalProperties, activeListings, instantBookCount, avgRate,
     };

@@ -2,6 +2,7 @@ import Image from "next/image";
 import { isExternalImage } from "@/lib/utils";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { sanitizeHtml } from "@/lib/sanitize-html";
 import { Clock, ArrowLeft } from "lucide-react";
 import { getBlogPostBySlug, getBlogPosts } from "@/services/blog.service";
 import { Metadata } from "next";
@@ -156,7 +157,7 @@ export default async function BlogDetailPage({ params }: Props) {
           {/* Article Body */}
           <div
             className="prose prose-lg max-w-none text-gray-700 whitespace-pre-wrap mb-12"
-            dangerouslySetInnerHTML={{ __html: post.content }}
+            dangerouslySetInnerHTML={{ __html: sanitizeHtml(post.content) }}
           />
 
         </div>

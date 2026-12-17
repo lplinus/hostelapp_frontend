@@ -42,6 +42,7 @@ import { useQuery } from "@tanstack/react-query";
 import { getUserProfile } from "@/services/user.service";
 import HotelRatings from "../hotelsreviews/HotelRatings";
 import HotelReviews from "../hotelsreviews/HotelReviews";
+import SimilarHotels from "./SimilarHotels";
 import dynamic from "next/dynamic";
 
 const PropertyMap = dynamic(
@@ -977,6 +978,9 @@ export default function HotelDetailClient({ hotel: initialHotel }: HotelDetailCl
                         </div>
                     </div>
                 </div>
+
+                {/* 5B. SIMILAR STAYS IN THIS CITY */}
+                <SimilarHotels hotel={hotel} />
             </div>
 
             {/* 6. RESERVATION CONFIRMATION MODAL */}

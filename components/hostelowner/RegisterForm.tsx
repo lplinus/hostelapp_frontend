@@ -32,6 +32,10 @@ import { toast } from "sonner";
 import Link from "next/link";
 import Image from "next/image";
 import { useAuth } from "@/hooks/useAuth";
+import { useQueryClient } from "@tanstack/react-query";
+import { apiClient } from "@/lib/api/client";
+import { API_ENDPOINTS } from "@/lib/api/endpoints";
+import { tokenManager } from "@/lib/token";
 import { cn } from "@/lib/utils";
 
 export default function RegisterForm() {
@@ -44,7 +48,12 @@ export default function RegisterForm() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [step, setStep] = useState<"form" | "verify">("form");
+  const [otpCode, setOtpCode] = useState("");
+  const [otpError, setOtpError] = useState("");
+  const [verifyingOtp, setVerifyingOtp] = useState(false);
   const { register, loading } = useAuth();
+  const queryClient = useQueryClient();
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -87,7 +96,7 @@ export default function RegisterForm() {
       const username = email.split("@")[0].replace(/[^a-zA-Z0-9_]/g, "_");
       const nameParts = name.trim().split(" ");
 
-      await register({
+      const res: any = await register({
         username,
         email,
         password,
@@ -96,8 +105,54 @@ export default function RegisterForm() {
         last_name: nameParts.slice(1).join(" ") || "",
         role,
       });
+      if (!res?.access) {
+        setOtpCode("");
+        setOtpError("");
+        setStep("verify");
+      }
     } catch {
       // Error is handled by useAuth hook via toast
+    }
+  };
+
+  const handleVerifyEmailOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanCode = otpCode.trim();
+    if (!cleanCode) {
+      setOtpError("Please enter the 6-digit verification code.");
+      return;
+    }
+
+    setOtpError("");
+    setVerifyingOtp(true);
+    try {
+      const data: any = await apiClient.post(API_ENDPOINTS.AUTH.VERIFY_EMAIL, {
+        email: email.trim(),
+        code: cleanCode,
+      });
+
+      if (data?.access) {
+        tokenManager.setAccessToken(data.access);
+        queryClient.clear();
+        if (data.user) {
+          queryClient.setQueryData(["authUser"], data.user);
+        }
+        toast.success("Email verified!", {
+          description: data.message || "Welcome to Hostel In!",
+        });
+        router.push(data.redirect_url || (role === "guest" ? "/home/guestprofile" : "/dashboard"));
+      } else {
+        toast.success("Email verified!", {
+          description: data?.message || "You can now log in.",
+        });
+        router.push("/login");
+      }
+    } catch (err: any) {
+      const msg = err?.message || "Invalid or expired verification code.";
+      setOtpError(msg);
+      toast.error("Verification failed", { description: msg });
+    } finally {
+      setVerifyingOtp(false);
     }
   };
 
@@ -234,6 +289,61 @@ export default function RegisterForm() {
           </div>
 
           {/* Form */}
+          {step === "verify" ? (
+            <form onSubmit={handleVerifyEmailOtp} className="space-y-4">
+              <div className="p-3.5 rounded-xl bg-[#E5DFD4] border border-[#D2CABC] text-xs text-[#1A1916] space-y-1">
+                <p className="font-bold">Verify your email address</p>
+                <p className="text-[#686259]">
+                  We sent a 6-digit verification code to{" "}
+                  <span className="font-semibold text-[#1F1E1B]">{email}</span>.
+                </p>
+              </div>
+
+              <div className="space-y-1">
+                <Label className="text-xs font-semibold text-[#1A1916] ml-0.5">
+                  Email Verification Code
+                </Label>
+                <Input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  placeholder="Enter 6-digit OTP"
+                  value={otpCode}
+                  onChange={(e) => {
+                    setOtpCode(e.target.value.replace(/\D/g, ""));
+                    if (otpError) setOtpError("");
+                  }}
+                  className={cn(
+                    "h-10.5 text-center tracking-[0.35em] font-bold text-base bg-[#E5DFD4] border-[#D2CABC] focus:bg-[#EDE8DF] focus:border-[#1F1E1B] rounded-xl",
+                    otpError && "border-red-500"
+                  )}
+                />
+                {otpError && (
+                  <p className="text-[11px] text-red-500 font-semibold ml-1">{otpError}</p>
+                )}
+              </div>
+
+              <Button
+                type="submit"
+                disabled={verifyingOtp}
+                className="w-full h-10.5 rounded-xl bg-[#1F1E1B] hover:bg-[#34322D] active:bg-[#1F1E1B] text-[#EDE8DF] font-bold text-sm shadow-md shadow-black/10 transition-all duration-200 cursor-pointer"
+              >
+                {verifyingOtp ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  "Verify Email & Continue"
+                )}
+              </Button>
+
+              <button
+                type="button"
+                onClick={() => setStep("form")}
+                className="w-full text-xs font-semibold text-[#686259] hover:text-[#1F1E1B] transition-colors cursor-pointer"
+              >
+                Back to registration form
+              </button>
+            </form>
+          ) : (
           <form onSubmit={handleRegister} className="space-y-2.5 sm:space-y-3">
 
             {/* Role Selection */}
@@ -393,6 +503,7 @@ export default function RegisterForm() {
               )}
             </Button>
           </form>
+          )}
 
           <Separator className="my-3.5 bg-[#D2CABC]" />
 

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { escapeHtml } from '@/lib/sanitize-html';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { localMapsService } from '@/services/localmaps.service';
@@ -137,12 +138,12 @@ function buildPropertyCardPopupHTML(props: {
           </div>
         ` : ''}
         <div style="font-size: 12.5px; font-weight: 600; color: #1e293b; line-height: 1.35; letter-spacing: -0.01em;">
-          ${props.title}
+          ${escapeHtml(props.title)}
         </div>
         ${locationSubtitle ? `
           <div style="font-size: 10.5px; color: #64748b; font-weight: 400; display: flex; align-items: center; gap: 3.5px;">
             <span style="font-size: 10px; flex-shrink: 0;">📍</span>
-            <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${locationSubtitle}</span>
+            <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(locationSubtitle)}</span>
           </div>
         ` : ''}
       </div>
@@ -270,6 +271,15 @@ export default function PropertyMap({
 
     map.addControl(new maplibregl.NavigationControl({ showCompass: true }), 'top-right');
     map.addControl(new maplibregl.FullscreenControl(), 'top-right');
+
+    // Prevent transient tile-fetch / pan-abort errors from triggering Next.js error overlay
+    map.on('error', (e) => {
+      const msg = e?.error?.message || '';
+      if (msg.includes('Failed to fetch') || (e?.error as { status?: number })?.status === 0) {
+        return;
+      }
+      console.warn('MapLibre warning:', e?.error || e);
+    });
 
     map.on('load', async () => {
       try {

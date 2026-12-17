@@ -96,7 +96,15 @@ export const createBooking = async (data: BookingRequest): Promise<Booking> => {
     }
 
     // Use apiClient instead of authApiClient to avoid automatic redirects on auth failure
-    return apiClient.post<Booking>("/api/bookings/", data, options);
+    const created = await apiClient.post<Booking & { checkout_token?: string }>("/api/bookings/", data, options);
+    if (typeof window !== "undefined" && created?.id && created?.checkout_token) {
+        try {
+            window.sessionStorage.setItem(`staynest_checkout_token_${created.id}`, created.checkout_token);
+        } catch {
+            // ignore storage errors
+        }
+    }
+    return created;
 };
 
 export const checkInBooking = async (booking_id: string): Promise<{ message: string, booking_id: string }> => {
@@ -139,11 +147,27 @@ export const verifyRazorpayPayment = async (data: any): Promise<any> => {
 
 export const confirmPayAtProperty = async (bookingId: string): Promise<any> => {
     const token = tokenManager.getAccessToken();
-    const options: any = {};
+    const headers: Record<string, string> = {};
     if (token) {
-        options.headers = { 'Authorization': `Bearer ${token}` };
+        headers['Authorization'] = `Bearer ${token}`;
     }
-    return apiClient.post<any>(`/api/bookings/${bookingId}/confirm_pay_at_property/`, {}, options);
+    let checkoutToken = "";
+    if (typeof window !== "undefined") {
+        try {
+            checkoutToken = window.sessionStorage.getItem(`staynest_checkout_token_${bookingId}`) || "";
+        } catch {
+            checkoutToken = "";
+        }
+    }
+    if (checkoutToken) {
+        headers['X-Checkout-Token'] = checkoutToken;
+    }
+    const options: any = Object.keys(headers).length ? { headers } : {};
+    return apiClient.post<any>(
+        `/api/bookings/${bookingId}/confirm_pay_at_property/`,
+        checkoutToken ? { checkout_token: checkoutToken } : {},
+        options
+    );
 };
 
 export const createHostelInquiry = async (data: Partial<HostelInquiry>): Promise<HostelInquiry> => {

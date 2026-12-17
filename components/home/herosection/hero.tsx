@@ -32,6 +32,7 @@ import {
 } from "date-fns";
 import { slugify, getCitySEOLink } from "@/lib/utils";
 import { getCities, getAreas, type CityItem, type AreaItem } from "@/services/location.service";
+import TouristPlacesMarquee from "@/components/home/tourist-places-marquee";
 
 // --- Configuration & Constants ---
 const KEYWORD_MAPPINGS: Record<string, string> = {
@@ -1032,24 +1033,16 @@ export default function Hero({ title, subtitle }: HeroProps) {
               </div>
             </div>
 
-            {/* Popular Location Data Chips */}
-            <div className="relative z-10 flex items-center justify-center gap-2 flex-wrap mt-3.5 md:mt-4 text-xs">
-              <span className="text-gray-300 font-medium">Popular:</span>
-              {["Hyderabad", "Bengaluru", "Chennai", "Mumbai", "Pune", "Delhi"].map((city) => (
-                <button
-                  key={city}
-                  type="button"
-                  onClick={() => {
-                    setLocation(city);
-                    if (locationError) setLocationError(null);
-                    setIsExpanded(true);
-                  }}
-                  className="px-2.5 py-1 bg-white/10 hover:bg-white/20 text-white rounded-md backdrop-blur-sm border border-white/10 transition-all font-medium text-xs active:scale-95"
-                >
-                  {city}
-                </button>
-              ))}
-            </div>
+            {/* Infinite Scrolling Tourist Places in India */}
+            <TouristPlacesMarquee
+              selectedPlace={location}
+              onSelectPlace={(place) => {
+                setLocation(place);
+                if (locationError) setLocationError(null);
+                setIsExpanded(true);
+              }}
+              className="relative z-10"
+            />
           </div>
         </motion.div>
       </div>

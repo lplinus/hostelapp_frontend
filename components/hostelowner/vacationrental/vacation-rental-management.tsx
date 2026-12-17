@@ -26,6 +26,12 @@ import VacationRentalFormPricing from "./vacation-rental-form-pricing";
 import VacationRentalFormDetails from "./vacation-rental-form-details";
 import VacationRentalPropertyCard from "./vacation-rental-property-card";
 import VacationRentalPhotoModal from "./vacation-rental-photo-modal";
+import dynamic from "next/dynamic";
+
+const HotelMapPicker = dynamic(
+    () => import("@/components/hostelowner/hotel/hotel-map-picker"),
+    { ssr: false }
+);
 
 export interface VacationRentalManagementProps {
     activeTab?: "properties" | "rooms";
@@ -58,7 +64,14 @@ export default function VacationRentalManagement({
                 />
                 <form onSubmit={v.handleSubmit} className="space-y-6">
                     <VacationRentalFormBasic formData={v.formData} setFormData={v.setFormData} />
-                    <VacationRentalFormLocation formData={v.formData} setFormData={v.setFormData} cities={v.cities} filteredAreas={v.filteredAreas} />
+                    <VacationRentalFormLocation
+                        formData={v.formData}
+                        setFormData={v.setFormData}
+                        cities={v.cities}
+                        filteredAreas={v.filteredAreas}
+                        handleLocationChange={v.handleLocationChange}
+                        setIsMapOpen={v.setIsMapOpen}
+                    />
                     <VacationRentalFormPricing formData={v.formData} setFormData={v.setFormData} />
                     <VacationRentalFormDetails
                         formData={v.formData} setFormData={v.setFormData}
@@ -72,6 +85,15 @@ export default function VacationRentalManagement({
                         formImageFiles={v.formImageFiles}
                     />
                 </form>
+
+                {v.isMapOpen && (
+                    <HotelMapPicker
+                        lat={Number.parseFloat(v.formData.latitude) || 0}
+                        lng={Number.parseFloat(v.formData.longitude) || 0}
+                        onChange={v.handleLocationChange}
+                        onClose={() => v.setIsMapOpen(false)}
+                    />
+                )}
             </div>
         );
     }

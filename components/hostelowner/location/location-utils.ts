@@ -95,6 +95,9 @@ export const forwardGeocode = async (
         );
 
         if (!response.ok) {
+            if (response.status === 404) {
+                return [];
+            }
             const errorData = await response.json().catch(() => ({}));
             throw new Error(errorData.error || "Forward geocoding request failed");
         }

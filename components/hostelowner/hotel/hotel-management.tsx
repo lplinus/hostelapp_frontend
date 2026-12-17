@@ -32,6 +32,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
+import { SearchableCitySelect } from "@/components/ui/searchable-city-select";
 import {
     Select,
     SelectContent,
@@ -237,14 +238,15 @@ export default function HotelOwnerManagement({ initialTab }: HotelOwnerManagemen
 
                     {/* Filter and Search Bar */}
                     <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-2">
-                        <div className="flex items-center gap-2">
-                            <Select value={h.selectedCityId} onValueChange={(val) => h.setSelectedCityId(val)}>
-                                <SelectTrigger className="h-9 w-full sm:w-[190px] text-xs bg-card border-border font-medium"><SelectValue placeholder="All Cities" /></SelectTrigger>
-                                <SelectContent className="max-h-60 overflow-y-auto">
-                                    <SelectItem value="all">All Cities ({h.isMounted ? h.hotels.length : 0})</SelectItem>
-                                    {h.cities.map((c) => (<SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>))}
-                                </SelectContent>
-                            </Select>
+                        <div className="w-full sm:w-[190px]">
+                            <SearchableCitySelect
+                                cities={h.cities}
+                                value={h.selectedCityId}
+                                onValueChange={(val) => h.setSelectedCityId(val)}
+                                placeholder="All Cities"
+                                allOptionLabel={`All Cities (${h.isMounted ? h.hotels.length : 0})`}
+                                triggerClassName="bg-card border-border font-medium"
+                            />
                         </div>
                         <div className="flex items-center gap-2 w-full sm:w-auto">
                             <div className="relative flex-1 sm:w-72">

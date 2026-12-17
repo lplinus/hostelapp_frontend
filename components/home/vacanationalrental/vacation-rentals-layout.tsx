@@ -21,6 +21,7 @@ import {
     Building,
     SlidersHorizontal
 } from "lucide-react";
+import TouristPlacesMarquee from "@/components/home/tourist-places-marquee";
 import {
     Sheet,
     SheetContent,
@@ -282,6 +283,14 @@ export default function VacationRentalsLayout({ rentals: initialRentals, initial
                                 Search
                             </button>
                         </div>
+
+                        {/* Infinite Scrolling Tourist Places in India */}
+                        <TouristPlacesMarquee
+                            selectedPlace={searchInput}
+                            onSelectPlace={(place) => {
+                                setSearchInput(place);
+                            }}
+                        />
                     </div>
                 </div>
             </section>

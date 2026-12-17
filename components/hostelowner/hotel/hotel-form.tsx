@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { SearchableCitySelect } from "@/components/ui/searchable-city-select";
 import {
     Select,
     SelectContent,
@@ -132,20 +133,22 @@ export default function HotelForm({
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                             <div className="space-y-1.5">
                                 <Label className="text-xs font-semibold">City <span className="text-destructive">*</span></Label>
-                                <Select value={formData.city ? String(formData.city) : undefined} onValueChange={(val) => setFormData({ ...formData, city: val, area: "" })}>
-                                    <SelectTrigger className="w-full h-9 text-xs bg-background"><SelectValue placeholder="Select City..." /></SelectTrigger>
-                                    <SelectContent className="max-h-60 overflow-y-auto">
-                                        {cities.map((c) => (<SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>))}
-                                    </SelectContent>
-                                </Select>
+                                <SearchableCitySelect
+                                    cities={cities}
+                                    value={formData.city ? String(formData.city) : ""}
+                                    onValueChange={(val) => setFormData({ ...formData, city: val, area: "" })}
+                                    placeholder="Select City..."
+                                />
                             </div>
                             <div className="space-y-1.5">
                                 <Label className="text-xs font-semibold">Area / Neighborhood</Label>
-                                <Select value={formData.area ? String(formData.area) : "none"} onValueChange={(val) => setFormData({ ...formData, area: val === "none" ? "" : val })}>
+                                <Select value={formData.area ? String(formData.area) : "none"} onValueChange={(val) => setFormData({ ...formData, area: val === "none" ? "" : val })} disabled={!formData.city}>
                                     <SelectTrigger className="w-full h-9 text-xs bg-background"><SelectValue placeholder="Select Area (Optional)..." /></SelectTrigger>
-                                    <SelectContent className="max-h-60 overflow-y-auto">
-                                        <SelectItem value="none">Select Area (Optional)...</SelectItem>
-                                        {filteredAreas.map((a) => (<SelectItem key={a.id} value={String(a.id)}>{a.name}</SelectItem>))}
+                                    <SelectContent className="max-h-48 overflow-y-auto p-1">
+                                        <SelectItem value="none" className="text-xs py-1.5">Select Area (Optional)...</SelectItem>
+                                        {[...filteredAreas].sort((a, b) => a.name.localeCompare(b.name)).map((a) => (
+                                            <SelectItem key={a.id} value={String(a.id)} className="text-xs py-1.5">{a.name}</SelectItem>
+                                        ))}
                                     </SelectContent>
                                 </Select>
                             </div>

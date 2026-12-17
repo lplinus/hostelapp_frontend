@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import { sanitizeHtml } from "@/lib/sanitize-html";
 import { cn } from "@/lib/utils";
 
 interface LegalDocumentModalProps {
@@ -34,7 +35,7 @@ export function LegalDocumentModal({
                                 Effective Date: <span className="text-[#1A1916] font-bold">{legalModalContent.effective_date}</span>
                             </p>
                         )}
-                        <div className="text-[#1A1916] text-sm whitespace-pre-line leading-relaxed" dangerouslySetInnerHTML={{ __html: legalModalContent.content }} />
+                        <div className="text-[#1A1916] text-sm whitespace-pre-line leading-relaxed" dangerouslySetInnerHTML={{ __html: sanitizeHtml(legalModalContent.content) }} />
                     </div>
                 ) : null}
                 <div className="mt-4 pt-4 border-t border-[#D2CABC] flex justify-end">

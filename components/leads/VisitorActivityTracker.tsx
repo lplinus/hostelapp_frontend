@@ -40,11 +40,11 @@ export default function VisitorActivityTracker() {
             e.preventDefault();
         };
         const handleKeyDown = (e: KeyboardEvent) => {
-            const key = e.key.toUpperCase();
+            if (!e || typeof e.key !== "string") return;
             if (
                 e.key === "F12" ||
-                ((e.ctrlKey || e.metaKey) && e.shiftKey && (key === "I" || key === "J" || key === "C")) ||
-                ((e.ctrlKey || e.metaKey) && key === "U")
+                ((e.ctrlKey || e.metaKey) && e.shiftKey && ["I", "i", "J", "j", "C", "c"].includes(e.key)) ||
+                ((e.ctrlKey || e.metaKey) && (e.key === "u" || e.key === "U"))
             ) {
                 e.preventDefault();
             }

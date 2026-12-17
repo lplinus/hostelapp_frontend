@@ -78,7 +78,7 @@ export const useAuth = () => {
             try {
                 const data = await registerUser(userData);
 
-                if (userData.role === 'guest' && data.access) {
+                if (data.access) {
                     queryClient.clear();
                     queryClient.setQueryData(['authUser'], data.user);
                     toast.success('Registration Successful 🎉', {
@@ -88,10 +88,9 @@ export const useAuth = () => {
                     return data;
                 }
 
-                toast.success('Account created 🎉', {
-                    description: 'Please check your email for the verification code.',
+                toast.success('Verification code sent', {
+                    description: 'Please check your email for the 6-digit verification code.',
                 });
-                router.push(`/verify-email?email=${encodeURIComponent(userData.email)}`);
                 return data;
             } catch (error: any) {
                 toast.error('Registration failed', {

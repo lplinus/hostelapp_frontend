@@ -77,6 +77,7 @@ import { useQuery } from "@tanstack/react-query";
 import { getUserProfile } from "@/services/user.service";
 import VacationRentalRatings from "../vacanationalreviews/VacationRentalRatings";
 import VacationRentalReviews from "../vacanationalreviews/VacationRentalReviews";
+import SimilarVacationRentals from "./SimilarVacationRentals";
 import {
     Dialog,
     DialogContent,
@@ -1035,6 +1036,9 @@ export default function VacationRentalDetailClient({ rental: initialRental }: Va
                         </div>
                     </div>
                 </div>
+
+                {/* 4B. SIMILAR STAYS IN THIS CITY */}
+                <SimilarVacationRentals rental={rental} />
             </div>
 
             {/* 5. RESERVATION CONFIRMATION & GUEST FOLIO MODAL (SEPARATE MODULAR COMPONENT) */}

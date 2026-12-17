@@ -244,12 +244,73 @@ export function useHotelManagement(initialTab?: TabType) {
     };
 
     const handleLocationChange = (newLat: number, newLng: number, newAddress: string) => {
-        setFormData((prev) => ({
-            ...prev,
-            latitude: newLat ? newLat.toFixed(6) : prev.latitude,
-            longitude: newLng ? newLng.toFixed(6) : prev.longitude,
-            address: newAddress ? newAddress : prev.address,
-        }));
+        setFormData((prev) => {
+            let nextCity = prev.city;
+            let nextArea = prev.area;
+            let nextPostal = prev.postal_code;
+
+            if (newAddress) {
+                const pinMatch = newAddress.match(/\b(\d{6})\b/);
+                if (pinMatch) {
+                    nextPostal = pinMatch[1];
+                }
+
+                const parts = newAddress
+                    .split(",")
+                    .map((p) => p.trim().toLowerCase())
+                    .filter(Boolean);
+
+                const matchedCity =
+                    cities.find((c) => parts.includes(c.name.trim().toLowerCase())) ||
+                    cities.find((c) => {
+                        const cname = c.name.trim().toLowerCase();
+                        return cname.length > 2 && parts.some((p) => p.includes(cname));
+                    });
+
+                if (matchedCity) {
+                    const matchedCityId = String(matchedCity.id);
+                    const matchedArea =
+                        areas.find(
+                            (a) =>
+                                a.city === matchedCity.id &&
+                                parts.includes(a.name.trim().toLowerCase())
+                        ) ||
+                        areas.find(
+                            (a) =>
+                                a.city === matchedCity.id &&
+                                parts.some((p) => p.includes(a.name.trim().toLowerCase()))
+                        );
+
+                    if (matchedCityId !== prev.city) {
+                        nextCity = matchedCityId;
+                        nextArea = matchedArea ? String(matchedArea.id) : "";
+                    } else if (matchedArea) {
+                        nextArea = String(matchedArea.id);
+                    }
+                } else {
+                    const currentCityObj = cities.find((c) => String(c.id) === String(prev.city));
+                    const currentCityName = currentCityObj?.name.trim().toLowerCase() || "";
+                    const addressMatchesCurrentCity =
+                        currentCityName.length > 0 && parts.some((p) => p.includes(currentCityName));
+                    if (!addressMatchesCurrentCity) {
+                        nextArea = "";
+                        toast.info(
+                            "Map city is not in your Cities list yet. Please select a City manually or add it in Admin → Locations → Cities."
+                        );
+                    }
+                }
+            }
+
+            return {
+                ...prev,
+                latitude: newLat ? newLat.toFixed(6) : prev.latitude,
+                longitude: newLng ? newLng.toFixed(6) : prev.longitude,
+                address: newAddress ? newAddress : prev.address,
+                city: nextCity,
+                area: nextArea,
+                postal_code: nextPostal,
+            };
+        });
     };
 
     const handleFormImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {

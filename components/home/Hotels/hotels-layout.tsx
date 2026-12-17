@@ -13,6 +13,7 @@ import { getHotels, getHotelsByCategory } from "@/services/hotelservices/hotel.s
 import { getVisitorSessionId, logVisitorActivity } from "@/services/leads.service";
 import { useVisitorLocation } from "@/hooks/useVisitorLocation";
 import { Search, X, Sparkles, SlidersHorizontal, MapPin } from "lucide-react";
+import TouristPlacesMarquee from "@/components/home/tourist-places-marquee";
 import {
     Sheet,
     SheetContent,
@@ -299,27 +300,13 @@ export default function HotelsLayout({ hotels: initialHotels, initialSearchId }:
                                 </button>
                             </div>
 
-                            {/* Popular Location Data Chips */}
-                            <div className="flex items-center justify-center gap-2 flex-wrap mt-3.5 md:mt-4 text-xs">
-                                <span className="text-gray-300 font-medium">Popular:</span>
-                                {["Hyderabad", "Bengaluru", "Chennai", "Mumbai", "Pune", "Delhi"].map((city) => (
-                                    <button
-                                        key={city}
-                                        type="button"
-                                        onClick={() => {
-                                            setSearchInput(city);
-                                            setStagedFilters((prev) => ({ ...prev, searchQuery: city }));
-                                            setAppliedFilters((prev) => ({ ...prev, searchQuery: city }));
-                                        }}
-                                        className={`px-2.5 py-1 rounded-md backdrop-blur-sm border transition-all font-medium text-xs active:scale-95 ${appliedFilters.searchQuery.toLowerCase() === city.toLowerCase()
-                                            ? "bg-white text-[#0F172A] border-white font-semibold"
-                                            : "bg-white/10 hover:bg-white/20 text-white border-white/10"
-                                            }`}
-                                    >
-                                        {city}
-                                    </button>
-                                ))}
-                            </div>
+                            {/* Infinite Scrolling Tourist Places in India */}
+                            <TouristPlacesMarquee
+                                selectedPlace={searchInput}
+                                onSelectPlace={(place) => {
+                                    setSearchInput(place);
+                                }}
+                            />
                         </div>
                     </motion.div>
                 </div>

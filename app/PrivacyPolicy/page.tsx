@@ -1,4 +1,5 @@
 import React from "react";
+import { sanitizeHtml } from "@/lib/sanitize-html";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, Mail, Phone, Shield } from "lucide-react";
@@ -91,7 +92,7 @@ export default async function PrivacyPolicyPage() {
 
               <div 
                 className="prose prose-slate max-w-none text-slate-600 space-y-6 whitespace-pre-line leading-relaxed text-lg"
-                dangerouslySetInnerHTML={{ __html: data.content }} 
+                dangerouslySetInnerHTML={{ __html: sanitizeHtml(data.content) }} 
               />
 
               {(data.email || data.phone) && (
